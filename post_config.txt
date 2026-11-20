@@ -14,6 +14,8 @@ auto_generate_coeff_history = true
 auto_generate_aero_report = true
 # Include free-Y mean/peak power and integrated energy (both cylinders + total).
 auto_include_harvested_power = true
+# Absolute simulation time at which harvested-power statistics start.
+auto_harvested_power_t_min = 0.0
 auto_generate_shedding_spectrum = true
 auto_generate_y_oscillation_strouhal = false
 auto_generate_drag_decomposition = true

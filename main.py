@@ -42,6 +42,7 @@ import argparse
 import csv
 from contextlib import contextmanager
 import os
+import tempfile
 import numpy as np
 
 from src.grid import CartesianGrid, build_nonuniform_grid_metadata
@@ -1029,6 +1030,9 @@ def parse_args():
     p.add_argument("--auto-include-harvested-power", type=str_to_bool,
                    default=post_cfg.get("auto_include_harvested_power", False, bool),
                    help="Include free-Y damper power and integrated energy in the aerodynamic report")
+    p.add_argument("--auto-harvested-power-t-min", type=float,
+                   default=post_cfg.get("auto_harvested_power_t_min", None, float),
+                   help="Earliest simulation time for harvested-power statistics")
     p.add_argument("--auto-generate-shedding-spectrum", type=str_to_bool,
                    default=post_cfg.get(
                        "auto_generate_shedding_spectrum", False, bool),
@@ -1862,8 +1866,31 @@ def get_runtime_grid(args):
     return prepare_uniform_grid(args), False
 
 
+def _trim_velocity_history(path, header, restart_time):
+    """Keep the samples before the checkpoint and discard the old continuation."""
+    output = tempfile.NamedTemporaryFile(
+        mode="w", newline="", encoding="utf-8", dir=os.path.dirname(path), delete=False
+    )
+    try:
+        with output, open(path, newline="", encoding="utf-8") as source:
+            rows = csv.reader(source)
+            if next(rows, None) != header:
+                raise ValueError(f"Unexpected velocity history columns in {path}")
+            writer = csv.writer(output)
+            writer.writerow(header)
+            for row in rows:
+                if row and float(row[0]) >= restart_time:
+                    break
+                if row:
+                    writer.writerow(row)
+        os.replace(output.name, path)
+    finally:
+        if os.path.exists(output.name):
+            os.unlink(output.name)
+
+
 @contextmanager
-def _monitor_y_velocity_squared(args, solver, is_root, tandem=False):
+def _monitor_y_velocity_squared(args, solver, is_root, tandem=False, *, resume=False):
     """Stream individual Y power proxies, optionally including the tandem sum."""
     option = ("cylinder_downstream_monitor_velocity_squared" if tandem
               else "cylinder_free_y_monitor_velocity_squared")
@@ -1875,12 +1902,17 @@ def _monitor_y_velocity_squared(args, solver, is_root, tandem=False):
 
     basename = "tandem_y_velocity_squared" if tandem else "y_velocity_squared"
     path = os.path.join(args.outdir, basename + ".csv")
-    with open(path, "w", newline="", encoding="utf-8") as stream:
+    header = (["t", "primary_velocity_y", "primary_velocity_y_squared",
+               "downstream_velocity_y", "downstream_velocity_y_squared",
+               "total_velocity_y_squared"] if tandem else
+              ["t", "velocity_y", "velocity_y_squared"])
+    append = resume and os.path.isfile(path)
+    if append:
+        _trim_velocity_history(path, header, solver.t)
+    with open(path, "a" if append else "w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
-        writer.writerow((["t", "primary_velocity_y", "primary_velocity_y_squared",
-                          "downstream_velocity_y", "downstream_velocity_y_squared",
-                          "total_velocity_y_squared"] if tandem else
-                         ["t", "velocity_y", "velocity_y_squared"]))
+        if not append:
+            writer.writerow(header)
 
         def record():
             state = solver.ibm.first_free_y_circle_state(time=solver.t)
@@ -2402,8 +2434,10 @@ def run(args, grid=None, grid_loaded_from_file=False):
     if is_root and args.verbose:
         print(f"\n  Starting time loop …")
 
-    with (_monitor_y_velocity_squared(args, solver, is_root) as monitor_y,
-          _monitor_y_velocity_squared(args, solver, is_root, tandem=True) as monitor_tandem):
+    resuming = resume_snapshot is not None
+    with (_monitor_y_velocity_squared(args, solver, is_root, resume=resuming) as monitor_y,
+          _monitor_y_velocity_squared(args, solver, is_root, tandem=True,
+                                      resume=resuming) as monitor_tandem):
         monitor_y()
         monitor_tandem()
         while solver.t < args.t_end - 1e-12:
@@ -2427,7 +2461,7 @@ def run(args, grid=None, grid_loaded_from_file=False):
                       f"|div u|_max={div_max:.2e}  CFL={cfl_val:.3f}{power_proxy}")
 
             # ---- save snapshot ----
-            if solver.t >= t_save_next - 1e-12:
+            if solver.t >= t_save_next - 1e-12 or solver.t >= args.t_end - 1e-12:
                 if is_root:
                     snap_path = os.path.join(
                         args.outdir, f"snap_{solver.t:08.4f}.npz")
@@ -2742,6 +2776,7 @@ def _run_auto_outputs(grid, args):
                 surface_sample_offset_factor=args.surface_sample_offset_factor,
                 stats_t_min=args.auto_aero_stats_t_min,
                 include_harvested_power=getattr(args, "auto_include_harvested_power", False),
+                harvested_power_t_min=getattr(args, "auto_harvested_power_t_min", None),
             )
             aero_ready = status == 0 and os.path.exists(aero_series_path)
             if status != 0:

@@ -17,6 +17,7 @@ Each snapshot stores:
 """
 
 import os
+import tempfile
 import numpy as np
 
 from src.grid import CartesianGrid
@@ -74,8 +75,12 @@ def load_hdf5(path: str):
 
 def save_numpy(path: str, u: np.ndarray, v: np.ndarray, p: np.ndarray,
                t: float, meta: dict = None, extra: dict = None) -> None:
-    """Save a snapshot to a compressed NumPy archive (.npz)."""
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    """Publish a compressed snapshot only after the archive is complete."""
+    path = os.fspath(path)
+    if not path.endswith(".npz"):
+        path += ".npz"
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
     kwargs = dict(u=u, v=v, p=p, t=np.array(t))
     if meta:
         for k, v_ in meta.items():
@@ -83,7 +88,14 @@ def save_numpy(path: str, u: np.ndarray, v: np.ndarray, p: np.ndarray,
     if extra:
         for k, v_ in extra.items():
             kwargs[str(k)] = np.array(v_)
-    np.savez_compressed(path, **kwargs)
+    output = tempfile.NamedTemporaryFile(dir=directory, delete=False)
+    try:
+        with output:
+            np.savez_compressed(output, **kwargs)
+        os.replace(output.name, path)
+    finally:
+        if os.path.exists(output.name):
+            os.unlink(output.name)
 
 
 def load_numpy(path: str):

@@ -25,6 +25,22 @@ def test_tandem_monitor_integrates_nonuniform_time(tmp_path):
     assert "every-step velocity monitor" in report
 
 
+def test_power_start_interpolates_the_cutoff_and_requires_later_samples(tmp_path):
+    metadata(tmp_path / "snap_002.npz")
+    (tmp_path / "tandem_y_velocity_squared.csv").write_text(
+        "t,primary_velocity_y_squared,downstream_velocity_y_squared\n"
+        "0,9,9\n0.5,1,4\n2,4,16\n")
+    report = "\n".join(harvested_power_report_lines(tmp_path, t_min=1))
+    assert "t=[1, 2]" in report
+    assert "Total energy     : 30" in report
+    assert "Total mean power : 30" in report
+    assert "Total peak power : 40" in report
+
+    report = "\n".join(harvested_power_report_lines(tmp_path, t_min=2))
+    assert "need motion history after t=2" in report
+    assert "Total energy" not in report
+
+
 def test_snapshot_fallback_includes_both_cylinders(tmp_path):
     metadata(tmp_path / "snap_000.npz", t=0)
     metadata(tmp_path / "snap_002.npz")

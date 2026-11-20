@@ -8,7 +8,7 @@ sampling is retained for CSV export and inspection.
 
 Outputs:
     - Time series CSV with probe values, forces, and coefficients
-    - Comprehensive text report with all statistics
+    - Comprehensive text report with all statisticso
 """
 
 from __future__ import annotations
@@ -1608,6 +1608,8 @@ def parse_args() -> argparse.Namespace:
 
     parser.add_argument("--include-harvested-power", action="store_true",
                         help="Include free-Y damper power and integrated energy in the report")
+    parser.add_argument("--harvested-power-t-min", type=float,
+                        help="Earliest simulation time for harvested-power statistics")
     return parser.parse_args()
 
 
@@ -1633,6 +1635,7 @@ def run_analysis(
     surface_sample_offset_factor: float = 0.5,
     stats_t_min: Optional[float] = None,
     include_harvested_power: bool = False,
+    harvested_power_t_min: Optional[float] = None,
 ) -> int:
     """Run aerodynamic post-processing programmatically."""
     global _LAST_SURFACE_DIAGNOSTICS
@@ -2075,7 +2078,7 @@ def run_analysis(
 
         if include_harvested_power:
             from src.harvested_power import harvested_power_report_lines
-            lines.extend(harvested_power_report_lines(indir, pattern))
+            lines.extend(harvested_power_report_lines(indir, pattern, t_min=harvested_power_t_min))
 
         with open(save_report, "w", encoding="utf-8") as fout:
             fout.write("\n".join(lines) + "\n")
@@ -2108,6 +2111,7 @@ def main() -> int:
         surface_sample_offset_factor=args.surface_sample_offset_factor,
         stats_t_min=args.stats_t_min,
         include_harvested_power=args.include_harvested_power,
+        harvested_power_t_min=args.harvested_power_t_min,
     )
 
 

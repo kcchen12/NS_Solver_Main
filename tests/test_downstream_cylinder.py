@@ -220,7 +220,13 @@ def test_both_cylinders_oscillate_independently_of_power_monitor(
     assert _load_downstream_cylinder_overlay_geometry_for_snapshot(str(snapshot)) == pytest.approx(
         (rear.x, rear.y, rear.radius))
     args.resume_from = str(snapshot)
-    args.t_end = 0.012
+    args.t_end = 0.0125
+    monitor_paths = [path for path in (
+        history_path, tmp_path / "output" / "y_velocity_squared.csv"
+    ) if path.exists()]
+    for path in monitor_paths:
+        with path.open("a") as stream:
+            stream.write("0.011,stale post-checkpoint data\n")
     states_before_step = []
     original_step = main.FractionalStepSolver.step
 
@@ -235,6 +241,14 @@ def test_both_cylinders_oscillate_independently_of_power_monitor(
     main.run(args)
     np.testing.assert_allclose(states_before_step, [
         (spec.y, spec.velocity_y, spec.last_force_y) for spec in (front, rear)])
+    latest = sorted((tmp_path / "output").glob("snap_*.npz"))[-1]
+    assert load_snapshot(str(latest))[3] == pytest.approx(args.t_end)
+    for path in monitor_paths:
+        resumed = np.loadtxt(path, delimiter=",", skiprows=1)
+        np.testing.assert_allclose(resumed[:, 0], [*np.arange(13) * 0.001, args.t_end])
+    if monitor:
+        resumed = np.loadtxt(history_path, delimiter=",", skiprows=1)
+        np.testing.assert_allclose(resumed[:len(history)], history)
 
 
 def test_adding_second_free_cylinder_keeps_primary_mask():

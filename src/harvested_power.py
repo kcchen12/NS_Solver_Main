@@ -8,12 +8,8 @@ import numpy as np
 REPORT_HEADING = "HARVESTED MECHANICAL POWER AND ENERGY"
 
 
-def harvested_power_report_lines(indir, pattern="snap_*.npz"):
-    """Use every-step monitors when available, otherwise saved motion metadata.
-
-    The interval is the complete available motion history, including startup.
-    Coefficient statistics trimming does not apply to this energy integral.
-    """
+def harvested_power_report_lines(indir, pattern="snap_*.npz", *, t_min=None):
+    """Summarize damper power over the available motion history from t_min onward."""
     lines = ["", "-" * 70, REPORT_HEADING, "-" * 70]
     try:
         folder = Path(indir)
@@ -56,6 +52,16 @@ def harvested_power_report_lines(indir, pattern="snap_*.npz"):
                 or not np.all(np.isfinite(squared)) or np.any(squared < 0)):
             raise ValueError("motion history must have finite, increasing times and nonnegative velocity squared")
         powers = damping * squared
+        if t_min is not None:
+            if not np.isfinite(t_min):
+                raise ValueError("harvested-power start time must be finite")
+            if t_min >= t[-1]:
+                raise ValueError(f"need motion history after t={t_min:g}; saved through t={t[-1]:g}")
+            if t_min > t[0]:
+                first = np.searchsorted(t, t_min, side="right")
+                boundary = [np.interp(t_min, t, column) for column in powers.T]
+                t = np.r_[t_min, t[first:]]
+                powers = np.vstack((boundary, powers[first:]))
         powers = np.column_stack([powers, powers.sum(axis=1)])
         labels.append("Total")
         # Explicit trapezoidal integration supports NumPy 1.x and variable dt.
@@ -66,7 +72,7 @@ def harvested_power_report_lines(indir, pattern="snap_*.npz"):
             "Definition        : P=c*y_dot^2; E=integral(P dt)",
             f"Y damping (c)     : {damping:.9g}",
             f"Source            : {source}",
-            f"Energy interval   : t=[{t[0]:.9g}, {t[-1]:.9g}] (full available history)",
+            f"Energy interval   : t=[{t[0]:.9g}, {t[-1]:.9g}]",
             "Units             : solver power / solver energy; before conversion efficiency",
         ])
         for label, mean, peak, energy in zip(labels, means, peaks, energies):
