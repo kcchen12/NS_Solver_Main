@@ -17,9 +17,10 @@ Serial run (reads from config.txt, experimental_config.txt, and post_config.txt)
 
     python main.py
 
-Parallel run (4 MPI processes)::
+OpenMP run::
 
-    mpirun -n 4 python main.py
+    python build_openmp.py
+    python main.py --backend openmp --threads 4
 
 Command-line arguments override config file values::
 
@@ -492,6 +493,7 @@ def parse_args():
                    default=cfg.get("save_dt", 0.5, float))
     p.add_argument("--outdir",   type=str,
                    default=cfg.get("outdir", default_outdir, str))
+    p.add_argument("--results-dir", help="directory for automatic analysis reports and plots")
     p.add_argument("--resume-from", type=str, default=cfg.get("resume_from", "", str),
                    help="Resume from a saved snapshot path instead of starting from t=0")
     p.add_argument("--resume-latest", type=str_to_bool,
@@ -1273,9 +1275,10 @@ def _expected_nonuniform_band(args) -> tuple[float, float, float, float]:
     return start_x, end_x, start_y, end_y
 
 
-def _ensure_results_dir() -> str:
-    os.makedirs(RESULTS_DIR, exist_ok=True)
-    return RESULTS_DIR
+def _ensure_results_dir(args) -> str:
+    results_dir = os.path.abspath(getattr(args, "results_dir", None) or RESULTS_DIR)
+    os.makedirs(results_dir, exist_ok=True)
+    return results_dir
 
 
 def _latest_snapshot_path(outdir: str) -> str | None:
@@ -1984,7 +1987,8 @@ def run(args, grid=None, grid_loaded_from_file=False):
         from src.openmp_solver import OpenMPFractionalStepSolver, OpenMPKernels, OpenMPImmersedBoundary
         kernels = OpenMPKernels(getattr(args, "threads", None))
         solver_type = OpenMPFractionalStepSolver
-        if getattr(args, "openmp_stage", "full") == "full":
+        openmp_stage = getattr(args, "openmp_stage", "full")
+        if openmp_stage == "full":
             ibm_type = OpenMPImmersedBoundary
 
     if is_root and args.verbose:
@@ -2017,7 +2021,10 @@ def run(args, grid=None, grid_loaded_from_file=False):
             )
         print(f"  Reynolds no.  : {args.re}")
         print(f"  End time      : {args.t_end}")
-        print(f"  MPI ranks     : {decomp.size}")
+        if kernels is None:
+            print(f"  MPI ranks     : {decomp.size}")
+        else:
+            print(f"  OpenMP threads: {kernels.team_size} ({openmp_stage})")
         print(f"  IBM cylinder  : {args.cylinder}")
         print(
             f"  Grid source   : {'pre-generated file' if grid_loaded_from_file else 'generated at startup'}")
@@ -2596,7 +2603,7 @@ def _plot_results(solver, grid, args):
     fig.suptitle(f"Re={args.re:.0f},  t={solver.t:.3f}")
     fig.tight_layout()
 
-    plot_path = os.path.join(_ensure_results_dir(), "result.png")
+    plot_path = os.path.join(_ensure_results_dir(args), "result.png")
     fig.savefig(plot_path, dpi=150)
     print(f"  Plot saved to {plot_path}")
     plt.close(fig)
@@ -2709,16 +2716,16 @@ def _plot_grid(grid, args):
     )
     fig.tight_layout()
 
-    plot_path = os.path.join(_ensure_results_dir(), "grid.png")
+    plot_path = os.path.join(_ensure_results_dir(args), "grid.png")
     fig.savefig(plot_path, dpi=180)
     print(f"  Grid plot saved to {plot_path}")
     plt.close(fig)
 
 
-def _plot_auto_coeff_history(aero_series_path, settled_t_min):
+def _plot_auto_coeff_history(aero_series_path, settled_t_min, save_name="coeff_history.png"):
     plot_coeff_history(
         aero_series_path,
-        save_name="coeff_history.png",
+        save_name=save_name,
         coeff_t_min=0.0,
         settled_coeff_t_min=settled_t_min,
     )
@@ -2760,7 +2767,11 @@ def _auto_generate_restart_interpolation(latest_snapshot: str, grid, args) -> st
 
 
 def _run_auto_outputs(grid, args):
-    results_dir = _ensure_results_dir()
+    results_dir = _ensure_results_dir(args)
+    explicit_results_dir = getattr(args, "results_dir", None)
+
+    def plot_file(name):
+        return os.path.join(results_dir, name) if explicit_results_dir else name
 
     if args.auto_generate_grid_spacing:
         _plot_grid(grid, args)
@@ -2838,6 +2849,7 @@ def _run_auto_outputs(grid, args):
                 _plot_auto_coeff_history(
                     aero_series_path,
                     args.auto_aero_stats_t_min,
+                    save_name=plot_file("coeff_history.png"),
                 )
             except Exception as exc:
                 print(
@@ -2918,7 +2930,7 @@ def _run_auto_outputs(grid, args):
 
     if args.auto_generate_ibm_forcing:
         try:
-            plot_ibm_forcing(latest_snapshot, save_name="ibm_forcing.png")
+            plot_ibm_forcing(latest_snapshot, save_name=plot_file("ibm_forcing.png"))
         except Exception as exc:
             print(f"  Warning: automatic IBM-forcing plot failed: {exc}")
 
@@ -2928,8 +2940,8 @@ def _run_auto_outputs(grid, args):
             save_pressure_coefficient_report(
                 latest_snapshot,
                 u_ref=args.inflow_u,
-                save_csv="pressure_coefficient_theta.csv",
-                save_plot="pressure_coefficient_theta.png",
+                save_csv=plot_file("pressure_coefficient_theta.csv"),
+                save_plot=plot_file("pressure_coefficient_theta.png"),
                 config_path=args.config,
                 cylinder_center=(cx, cy),
                 cylinder_radius=r,
@@ -2943,7 +2955,7 @@ def _run_auto_outputs(grid, args):
         try:
             plot_vorticity_video(
                 snapshot_dir=args.outdir,
-                save_name="vorticity.gif",
+                save_name=plot_file("vorticity.gif"),
                 frame_stride=max(int(args.auto_vorticity_video_frame_stride), 1),
                 verbose=bool(args.verbose),
                 config_path=args.config,

@@ -1,6 +1,6 @@
 # NS_Solver
 
-`NS_Solver` is a 2-D incompressible Navier-Stokes solver for box-domain flow. It uses a staggered MAC grid, configurable boundary conditions, optional immersed-boundary cylinder geometry, nonuniform center-focused meshes, MPI decomposition in `y`, and lightweight post-processing helpers.
+`NS_Solver` is a 2-D incompressible Navier-Stokes solver for box-domain flow. It uses a staggered MAC grid, configurable boundary conditions, optional immersed-boundary cylinder geometry, nonuniform center-focused meshes, and lightweight post-processing helpers. The default NumPy backend runs in one process. The optional OpenMP backend shares one grid across threads on one node.
 
 ## Overview
 
@@ -51,10 +51,11 @@ Use explicit run, experimental, and post configs:
 python main.py --config config.txt --experiment-config experimental_config.txt --post-config post_config.txt
 ```
 
-Run in parallel:
+Run locally with OpenMP after building the optional library:
 
 ```bash
-mpirun -n 4 python main.py
+python build_openmp.py
+python main.py --backend openmp --threads 4
 ```
 
 ## Setup
@@ -67,7 +68,124 @@ Requirements:
 - `matplotlib`
 - `h5py`
 - `pytest`
-- `mpi4py` if you want MPI runs
+- `mpi4py` is optional for the existing MPI utilities. The OpenMP solver runs as a single process.
+
+## OpenMP backend
+
+The NumPy backend works without a compiler and remains the default. To build the
+optional C library, run `python build_openmp.py` with an OpenMP-capable C compiler
+and runtime. On Linux, use GCC or set `CC` to a compatible compiler such as
+Clang with its OpenMP runtime installed. On Windows, run from a Visual Studio
+developer shell with `cl` available, or pass `--compiler path/to/gcc.exe` for
+MinGW-w64 GCC. If the Windows compiler uses a separate OpenMP runtime DLL, set
+`NS_OPENMP_DLL_DIR` to the directory that contains it. The build disables
+floating-point contraction with GCC/Clang and uses strict floating-point mode
+with MSVC. It uses no fast-math flags and requires no Python build packages.
+`--output PATH` and `NS_OPENMP_LIBRARY=PATH` allow a separate library per job.
+
+Use `--backend openmp --threads N`. With `--threads` omitted, the backend uses
+`OMP_NUM_THREADS` or one thread when the variable is unset. The simulation CLI
+and benchmark workers limit BLAS teams to one thread before loading NumPy/SciPy,
+and disable dynamic and nested OpenMP teams. When invoking the backend from a
+Python application, call `src.threading_config.configure_thread_environment()`
+before importing NumPy, SciPy, or the solver. Start with `OMP_PLACES=cores`,
+`OMP_PROC_BIND=spread`, and `OMP_WAIT_POLICY=PASSIVE` on an allocated node.
+Confirm the allocated CPU mask and tune placement on the target hardware.
+
+The backend releases the Python GIL in every native kernel. It uses static
+OpenMP scheduling over contiguous rows and a serial cutoff for loops below
+16,384 grid points. The flow kernels fuse convection, diffusion, and the RK
+stage update. Two intermediate stage buffers and the pressure RHS buffer are
+reused. Divergence for the pressure RHS, velocity correction, and pressure
+field assignment also run in compiled loops. Stage boundaries and time steps
+retain their original order. The moving-body kernels calculate circular masks
+and weights, apply weighted face updates, and reduce loads and moments.
+Body order, free-body advancement, noncircular geometry construction, static
+force integration, boundary passes, and output retain their Python orchestration.
+Use `--openmp-stage momentum` to time the flow kernels with the NumPy IBM path,
+or the default `--openmp-stage full` to include the compiled IBM work.
+
+The cached SciPy sparse direct solve is shared by both backends. Pressure
+matrix assembly and factorization occur at initialization, followed by one
+solve per step. The solves can dominate after the other kernels get faster.
+Candidate improvements include evaluating a threaded sparse direct backend for
+the repeated one-RHS solve, reducing repeated moving-body geometry work, and
+tiling the pressure field transfers between C- and Fortran-order arrays.
+OpenMP bandwidth and synchronization costs can limit scaling well before 100
+threads, especially for smaller grids.
+
+### Numerical validation
+
+```bash
+NS_REQUIRE_OPENMP=1 python -m pytest -q tests/test_openmp.py
+NS_REQUIRE_OPENMP=1 NS_OPENMP_SHEDDING=1 python -m pytest -q tests/test_openmp.py
+```
+
+In PowerShell, set these variables with `$env:NS_REQUIRE_OPENMP = '1'` and
+`$env:NS_OPENMP_SHEDDING = '1'`. The short suite compares the NumPy,
+one-thread native, and multithreaded native paths for stationary, rotating,
+prescribed oscillating, and freely moving cylinders. It checks velocity,
+pressure, drag and lift, pressure linear-system residuals before boundary
+overwrites, divergence, boundary flux, and motion state. The longer test
+compares a settled lift-spectrum peak using its frequency-bin resolution.
+It is intended for backend agreement. Grid convergence and agreement with
+physical reference data are separate questions.
+
+### Strong and weak scaling
+
+```bash
+python benchmark_openmp.py --threads 1 2 4 8 --grids 256x512 512x1024 --outdir output/local-openmp
+```
+
+The defaults sweep 1, 2, 4, 8, 16, 32, 64, and 100 threads. Strong scaling
+uses fixed grids through 768 × 1536 by default. Weak scaling grows both
+dimensions approximately with the square root of the thread count, starting
+at 128 × 128. The domain and step count remain fixed, so weak scaling measures
+throughput at comparable cells per thread and the final simulated times can
+differ. The default cases are stationary and prescribed oscillating cylinders.
+Use `--cases`, `--scaling`, `--weak-base`, `--steps`, `--warmup`,
+`--repeats`, and `--stages` to tailor the campaign. Choose a fresh output
+directory for each run.
+
+The benchmark runs each measurement in a fresh process. It times
+initialization and warm steady-step wall time separately. Compilation,
+library loading, warm-up steps, file operations, and plot generation are
+outside the timed step loop. The CSV includes component timings,
+peak process resident memory on Linux or peak working set on Windows,
+field and coefficient discrepancies against the same-grid NumPy result,
+and the measured pressure-solve fraction. The one-thread NumPy-to-native
+ratio isolates compilation and memory changes. The same-grid native one-thread
+to multithreaded ratio measures threading gains for that backend. Strong
+efficiency divides this latter ratio by thread count. Weak efficiency compares
+elapsed time against the one-thread weak base. The CSV gives the pressure-only
+speedup ceiling of `1/f` for each run and the Amdahl estimate
+`1 / (f + (1 - f)/N)` for each stage's same-grid one-thread baseline. Both
+assume the pressure cost stays fixed and all other work is ideally scalable.
+
+### ASU Sol
+
+ASU documents standard Sol nodes with 128 Slurm-allocatable CPUs. Select a
+partition and QoS available to your account and confirm the CPU and memory
+limits before submitting. Load the compiler and activate the Python environment
+in the submission shell, then submit from the repository root. [Sol hardware](https://docs.rc.asu.edu/supercomputer-hardware/) · [Partitions and QoS](https://docs.rc.asu.edu/partitions-and-qos/) · [Requesting resources](https://docs.rc.asu.edu/requesting-resources/)
+
+```bash
+sbatch --cpus-per-task=32 --mem=16G --time=02:00:00 scripts/sol_openmp_sim.sbatch --config config.txt
+sbatch --cpus-per-task=100 --mem=32G --time=04:00:00 scripts/sol_openmp_bench.sbatch
+```
+
+Both scripts request one task on one node, place one hardware thread per core,
+and launch the task with core binding. They compile into the job output
+directory by default. Set `NS_BUILD_OPENMP=0` to reuse a library on a compatible
+node, `NS_PYTHON` to select an interpreter, or `NS_RUN_ROOT` to choose the output
+directory. Use standard `sbatch` flags to override the allocation and output
+log. The simulation script directs snapshot and automatic analysis output to
+separate directories for each job. The benchmark script runs the default thread counts that fit the allocation,
+and accepts additional benchmark arguments after its filename. Simulation
+snapshots or benchmark CSV, metadata, and plots go under
+`output/sol-openmp-JOBID/` by default. For comparable results, record the
+node type, CPU allocation, compiler and runtime, and keep all thread counts
+within the same node allocation.
 
 ## Config Files
 

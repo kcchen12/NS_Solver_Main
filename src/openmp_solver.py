@@ -140,7 +140,7 @@ class OpenMPImmersedBoundary(ImmersedBoundary):
         return self._circle(x_coords, y_coords, cx, cy, radius, transition_width)
 
     def _integrate_moving_face_force(self, velocity, target, measure, weight, arm=None):
-        if velocity.dtype != np.float64 or not velocity.flags.c_contiguous:
+        if velocity.dtype != np.float64 or not velocity.flags.c_contiguous or not velocity.flags.aligned:
             return super()._integrate_moving_face_force(velocity, target, measure, weight, arm)
         inputs = [np.broadcast_to(np.require(value, dtype=np.float64, requirements=("A",)),
                                   velocity.shape)
@@ -157,7 +157,8 @@ class OpenMPImmersedBoundary(ImmersedBoundary):
 
     def _apply_weighted_targets(self, u, v, u_target, v_target, u_weight, v_weight,
                                 u_mask, v_mask, dt, return_face_forcing):
-        if any(field.dtype != np.float64 or not field.flags.c_contiguous
+        if any(field.dtype != np.float64 or not field.flags.c_contiguous or
+               not field.flags.aligned or not field.flags.writeable
                for field in (u, v)):
             return super()._apply_weighted_targets(
                 u, v, u_target, v_target, u_weight, v_weight, u_mask, v_mask,

@@ -1,0 +1,2 @@
+/scripts/sol_openmp_env.sh text eol=lf
+/scripts/*.sbatch text eol=lf
