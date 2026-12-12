@@ -122,6 +122,22 @@ class FractionalStepSolver:
     # Single time-step advance
     # ------------------------------------------------------------------
 
+    def _advance_momentum(self, prepare, dt):
+        def rhs(u, v):
+            prepare(u, v)
+            return (rhs_u(u, v, self.grid, self.bc, self.nu),
+                    rhs_v(u, v, self.grid, self.bc, self.nu))
+
+        return ssp_rk3_step(rhs, self.u, self.v, dt)
+
+    def _pressure_rhs(self, u, v, dt):
+        return divergence(u, v, self.grid) / dt
+
+    def _correct_fields(self, u, v, phi, dt):
+        u[1:-1, :] -= dt * (phi[1:, :] - phi[:-1, :]) / self._dxc
+        v[:, 1:-1] -= dt * (phi[:, 1:] - phi[:, :-1]) / self._dyc
+        self.p[:, :] = phi
+
     def step(self, dt: float) -> None:
         """
         Advance the solution by one time step *dt*.
@@ -130,7 +146,6 @@ class FractionalStepSolver:
         """
         grid = self.grid
         bc = self.bc
-        nu = self.nu
         self.last_ibm_force_x = 0.0
         self.last_ibm_force_y = 0.0
         self.last_ibm_forcing_u.fill(0.0)
@@ -141,16 +156,12 @@ class FractionalStepSolver:
         # ----------------------------------------------------------------
         # Step 1 — SSP-RK3 for convection-diffusion (no pressure)
         # ----------------------------------------------------------------
-        def _rhs(u, v):
-            """RHS callable for the RK integrator."""
+        def prepare(u, v):
             apply_velocity_bc(u, v, grid, bc, dt=dt)
             if self.ibm is not None and self.ibm.has_solid:
                 self.ibm.apply(u, v, time=self.t)
-            Lu = rhs_u(u, v, grid, bc, nu)
-            Lv = rhs_v(u, v, grid, bc, nu)
-            return Lu, Lv
 
-        u_star, v_star = ssp_rk3_step(_rhs, self.u, self.v, dt)
+        u_star, v_star = self._advance_momentum(prepare, dt)
 
         # Apply BCs and IBM to the intermediate velocity
         apply_velocity_bc(u_star, v_star, grid, bc, dt=dt)
@@ -162,25 +173,15 @@ class FractionalStepSolver:
         # ----------------------------------------------------------------
         # Step 2 — Solve pressure Poisson:  ∇²φ = ∇·u* / dt
         # ----------------------------------------------------------------
-        div_star = divergence(u_star, v_star, grid)
-        rhs_poisson = div_star / dt
+        rhs_poisson = self._pressure_rhs(u_star, v_star, dt)
 
         phi = self._poisson.solve(rhs_poisson)
         apply_pressure_bc(phi, grid, bc)
 
         # ----------------------------------------------------------------
-        # Step 3 — Velocity correction
+        # Steps 3 and 4: velocity correction and pressure update
         # ----------------------------------------------------------------
-        # Interior x-faces: i = 1 .. nx-1
-        u_star[1:-1, :] -= dt * (phi[1:, :] - phi[:-1, :]) / self._dxc
-
-        # Interior y-faces: j = 1 .. ny-1
-        v_star[:, 1:-1] -= dt * (phi[:, 1:] - phi[:, :-1]) / self._dyc
-
-        # ----------------------------------------------------------------
-        # Step 4 — Pressure update
-        # ----------------------------------------------------------------
-        self.p[:, :] = phi
+        self._correct_fields(u_star, v_star, phi, dt)
 
         # ----------------------------------------------------------------
         # Step 5 — Apply only essential BCs to corrected velocity

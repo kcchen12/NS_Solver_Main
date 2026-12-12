@@ -7,6 +7,9 @@ results/
 **/results/
 **/__pycache__/
 *.pyc
+/src/_openmp_native.dll
+/src/_openmp_native.so
+/src/_openmp_build_*/
 NS_Solver/
 
 # Keep the Furi and tandem-cylinder campaigns local.

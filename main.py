@@ -43,6 +43,15 @@ import csv
 from contextlib import contextmanager
 import os
 import tempfile
+
+from src.threading_config import configure_thread_environment
+
+if __name__ == "__main__":
+    _backend_parser = argparse.ArgumentParser(add_help=False)
+    _backend_parser.add_argument("--backend", choices=("numpy", "openmp"), default="numpy")
+    if _backend_parser.parse_known_args()[0].backend == "openmp":
+        configure_thread_environment()
+
 import numpy as np
 
 from src.grid import CartesianGrid, build_nonuniform_grid_metadata
@@ -450,6 +459,11 @@ def parse_args():
 
     # Now parse all arguments with defaults from config file
     p = argparse.ArgumentParser(description="2-D Navier-Stokes solver")
+    p.add_argument("--backend", choices=("numpy", "openmp"), default="numpy",
+                   help="numerical backend (OpenMP requires python build_openmp.py)")
+    p.add_argument("--threads", type=int, help="OpenMP threads (default: OMP_NUM_THREADS or 1)")
+    p.add_argument("--openmp-stage", choices=("momentum", "full"), default="full",
+                   help="enable only the OpenMP flow kernels, or also moving-body IBM kernels")
     p.add_argument("--config", type=str, default=default_config,
                    help="Path to configuration file")
     p.add_argument("--experiment-config", type=str, default=args_pre.experiment_config,
@@ -1961,6 +1975,17 @@ def run(args, grid=None, grid_loaded_from_file=False):
     decomp = ParallelDecomposition(args.ny)
     rank = decomp.rank
     is_root = rank == 0
+    kernels = None
+    solver_type = FractionalStepSolver
+    ibm_type = ImmersedBoundary
+    if getattr(args, "backend", "numpy") == "openmp":
+        if decomp.size != 1:
+            raise ValueError("run the OpenMP backend in a single process")
+        from src.openmp_solver import OpenMPFractionalStepSolver, OpenMPKernels, OpenMPImmersedBoundary
+        kernels = OpenMPKernels(getattr(args, "threads", None))
+        solver_type = OpenMPFractionalStepSolver
+        if getattr(args, "openmp_stage", "full") == "full":
+            ibm_type = OpenMPImmersedBoundary
 
     if is_root and args.verbose:
         print("=" * 60)
@@ -2031,7 +2056,7 @@ def run(args, grid=None, grid_loaded_from_file=False):
     # ------------------------------------------------------------------
     # Immersed boundary (optional cylinder)
     # ------------------------------------------------------------------
-    ibm = ImmersedBoundary(grid)
+    ibm = ibm_type(grid, kernels) if ibm_type is not ImmersedBoundary else ibm_type(grid)
     r = None
     if args.cylinder:
         cx, cy, r = _resolve_cylinder_geometry(args)
@@ -2347,11 +2372,12 @@ def run(args, grid=None, grid_loaded_from_file=False):
 
     initial_v_perturbation = 0.01 * \
         args.initial_v_perturbation_percent * bc.u_inf
-    solver = FractionalStepSolver(
+    solver = solver_type(
         grid,
         bc,
         nu,
         ibm=ibm,
+        **({"kernels": kernels} if kernels is not None else {}),
     )
     solver.init_fields(
         u0=bc.u_inf,

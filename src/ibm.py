@@ -1182,6 +1182,21 @@ class ImmersedBoundary:
             self.mask_u |= spec.mask_u
             self.mask_v |= spec.mask_v
 
+    def _integrate_moving_face_force(self, velocity, target, measure, weight, arm=None):
+        force = (velocity - target) * measure * weight
+        return float(np.sum(force)), None if arm is None else float(np.sum(arm * force))
+
+    def _apply_weighted_targets(self, u, v, u_target, v_target, u_weight, v_weight,
+                                u_mask, v_mask, dt, return_face_forcing):
+        forcing_u = np.zeros_like(u) if return_face_forcing else None
+        forcing_v = np.zeros_like(v) if return_face_forcing else None
+        if return_face_forcing and dt is not None and dt > 0.0:
+            forcing_u[u_mask] = u_weight[u_mask] * (u_target[u_mask] - u[u_mask]) / dt
+            forcing_v[v_mask] = v_weight[v_mask] * (v_target[v_mask] - v[v_mask]) / dt
+        u[u_mask] += u_weight[u_mask] * (u_target[u_mask] - u[u_mask])
+        v[v_mask] += v_weight[v_mask] * (v_target[v_mask] - v[v_mask])
+        return forcing_u, forcing_v
+
     def _compute_moving_circle_force(
         self,
         u: np.ndarray,
@@ -1198,16 +1213,14 @@ class ImmersedBoundary:
                 weight_u, weight_v = self._free_body_force_weights(spec)
                 u_body_field = spec.u_velocity_at(self._u_y, time=time)
                 v_body_field = spec.v_velocity_at(self._v_x, time=time)
-                force_u = (u - u_body_field) * self._u_face_measure * weight_u
-                force_v = (v - v_body_field) * self._v_face_measure * weight_v
-                raw_force_x = float(np.sum(force_u))
-                raw_force_y = float(np.sum(force_v))
-                raw_moment_z = float(
-                    np.sum(-(self._u_y - cy) * force_u)
-                    + np.sum((self._v_x - cx) * force_v)
+                raw_force_x, moment_u = self._integrate_moving_face_force(
+                    u, u_body_field, self._u_face_measure, weight_u, -(self._u_y - cy)
+                )
+                raw_force_y, moment_v = self._integrate_moving_face_force(
+                    v, v_body_field, self._v_face_measure, weight_v, self._v_x - cx
                 )
                 spec.record_force(rho * raw_force_x / dt, rho * raw_force_y / dt)
-                spec.record_moment(rho * raw_moment_z / dt)
+                spec.record_moment(rho * (moment_u + moment_v) / dt)
             else:
                 weight_u = self._circle_force_weight(
                     self._u_x,
@@ -1226,11 +1239,11 @@ class ImmersedBoundary:
                     self._force_regularization_width,
                 )
                 u_body_t, v_body_t = spec.velocity(time)
-                raw_force_x = float(
-                    np.sum((u - u_body_t) * self._u_face_measure * weight_u)
+                raw_force_x, _ = self._integrate_moving_face_force(
+                    u, u_body_t, self._u_face_measure, weight_u
                 )
-                raw_force_y = float(
-                    np.sum((v - v_body_t) * self._v_face_measure * weight_v)
+                raw_force_y, _ = self._integrate_moving_face_force(
+                    v, v_body_t, self._v_face_measure, weight_v
                 )
             force_x += raw_force_x
             force_y += raw_force_y
@@ -1519,30 +1532,9 @@ class ImmersedBoundary:
                     )
                     / dt
                 )
-            if return_face_forcing:
-                forcing_u = np.zeros_like(u)
-                forcing_v = np.zeros_like(v)
-                forcing_u[enforce_u_mask] = (
-                    u_weight[enforce_u_mask]
-                    * (u_target[enforce_u_mask] - u[enforce_u_mask])
-                    / dt
-                )
-                forcing_v[enforce_v_mask] = (
-                    v_weight[enforce_v_mask]
-                    * (v_target[enforce_v_mask] - v[enforce_v_mask])
-                    / dt
-                )
-        elif return_face_forcing:
-            forcing_u = np.zeros_like(u)
-            forcing_v = np.zeros_like(v)
-
-        u[enforce_u_mask] += (
-            u_weight[enforce_u_mask]
-            * (u_target[enforce_u_mask] - u[enforce_u_mask])
-        )
-        v[enforce_v_mask] += (
-            v_weight[enforce_v_mask]
-            * (v_target[enforce_v_mask] - v[enforce_v_mask])
+        forcing_u, forcing_v = self._apply_weighted_targets(
+            u, v, u_target, v_target, u_weight, v_weight, enforce_u_mask, enforce_v_mask,
+            dt, return_face_forcing,
         )
         if return_face_forcing:
             return force_x, force_y, forcing_u, forcing_v
