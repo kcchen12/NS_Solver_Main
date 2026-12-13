@@ -36,6 +36,10 @@ Additional notes live in [docs/README.md](docs/README.md).
 
 ## Quick Start
 
+The solver defaults to `configs/reference.toml`. Use `--config PATH.toml`
+to select a case. See [refactor progress and TOML migration](REFACTOR_PROGRESS.md)
+for override precedence, migrated configurations, and legacy TXT support.
+
 Typical setup:
 
 ```bash

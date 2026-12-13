@@ -1,0 +1,25 @@
+# These values match the driver's legacy fallbacks.
+[domain]
+lx = 4.0
+ly = 2.0
+
+[grid]
+nx = 64
+ny = 32
+
+[fluid]
+re = 100.0
+
+[time]
+t_end = 5.0
+cfl = 0.4
+
+[output]
+save_dt = 0.5
+
+[backend]
+backend = "numpy"
+openmp_stage = "full"
+
+[pressure]
+pressure_backend = "scipy"

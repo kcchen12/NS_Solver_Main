@@ -22,7 +22,7 @@ _BOOL_FALSE = {"false", "0", "no", "off"}
 class ConfigParser:
     """Simple configuration file parser for NS_Solver settings."""
 
-    def __init__(self, filepath: str = 'config.txt'):
+    def __init__(self, filepath: str = 'config.txt', *, values=None):
         """
         Initialize parser and read configuration file.
 
@@ -33,10 +33,18 @@ class ConfigParser:
         """
         self.filepath = filepath
         self.config: Dict[str, str] = {}
-        self.read()
+        if values is not None:
+            self.config.update({key: str(value) for key, value in values.items()})
+        else:
+            self.read()
 
     def read(self) -> None:
         """Read and parse configuration file."""
+        if os.fspath(self.filepath).lower().endswith(".toml"):
+            from src.configuration import flatten, read_toml
+            for fields in flatten(read_toml(self.filepath)).values():
+                self.config.update({key: str(value) for key, value in fields.items()})
+            return
         if not os.path.exists(self.filepath):
             print(f"Warning: Configuration file '{self.filepath}' not found. "
                   "Using default values.")

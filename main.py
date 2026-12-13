@@ -13,7 +13,7 @@ Simulates **uniform flow in a 2-D box** using:
 
 Usage
 -----
-Serial run (reads from config.txt, experimental_config.txt, and post_config.txt)::
+Serial run (reads configs/reference.toml by default)::
 
     python main.py
 
@@ -24,7 +24,7 @@ OpenMP run::
 
 Command-line arguments override config file values::
 
-    --config    Path to config file              [default: config.txt]
+    --config    Path to TOML or legacy TXT        [default: configs/reference.toml]
     --nx        Number of cells in x             [default: from config]
     --ny        Number of cells in y             [default: from config]
     --lx        Domain length in x               [default: from config]
@@ -43,14 +43,23 @@ import argparse
 import csv
 from contextlib import contextmanager
 import os
+from pathlib import Path
 import tempfile
 
+from src.configuration import read_inputs, save_resolved
 from src.threading_config import configure_thread_environment
 
 if __name__ == "__main__":
-    _backend_parser = argparse.ArgumentParser(add_help=False)
-    _backend_parser.add_argument("--backend", choices=("numpy", "openmp"), default="numpy")
-    _backend_parser.add_argument("--pressure-backend", choices=("scipy", "pardiso"), default="scipy")
+    _backend_parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    try:
+        _inputs = read_inputs(None, Path(__file__).resolve().parent)
+    except ValueError as exc:
+        _backend_parser.error(str(exc))
+    _flow_config = _inputs[1]
+    _backend_parser.add_argument("--backend", choices=("numpy", "openmp"),
+                                 default=_flow_config.get("backend", "numpy"))
+    _backend_parser.add_argument("--pressure-backend", choices=("scipy", "pardiso"),
+                                 default=_flow_config.get("pressure_backend", "scipy"))
     _backend_args = _backend_parser.parse_known_args()[0]
     if _backend_args.backend == "openmp" or _backend_args.pressure_backend == "pardiso":
         configure_thread_environment(pardiso=_backend_args.pressure_backend == "pardiso")
@@ -402,7 +411,7 @@ def _apply_y_truncation_to_args(args, parser) -> None:
     args.ly = float(args.y_max - args.y_min)
 
 
-def parse_args():
+def parse_args(inputs=None):
     """
     Parse command-line arguments and merge with config file.
 
@@ -421,25 +430,13 @@ def parse_args():
             raise argparse.ArgumentTypeError('Boolean value expected.')
 
     # Get the directory where this script is located
-    default_config = os.path.join(SCRIPT_DIR, "config.txt")
     default_outdir = os.path.join(SCRIPT_DIR, "output")
 
-    # First parse just the config file paths
-    p_pre = argparse.ArgumentParser(add_help=False)
-    p_pre.add_argument("--config", type=str, default=default_config,
-                       help="Path to configuration file")
-    p_pre.add_argument("--experiment-config", type=str,
-                       default=os.path.join(SCRIPT_DIR, "experimental_config.txt"),
-                       help="Path to experimental cylinder configuration file")
-    p_pre.add_argument("--post-config", type=str,
-                       default=os.path.join(SCRIPT_DIR, "post_config.txt"),
-                       help="Path to post-processing configuration file")
-    args_pre, remaining = p_pre.parse_known_args()
-
-    # Read config files
-    cfg = ConfigParser(args_pre.config)
-    exp_cfg = ConfigParser(args_pre.experiment_config)
-    post_cfg = ConfigParser(args_pre.post_config)
+    p = argparse.ArgumentParser(description="2-D Navier-Stokes solver", allow_abbrev=False)
+    try:
+        args_pre, cfg, exp_cfg, post_cfg = inputs or read_inputs(None, Path(SCRIPT_DIR))
+    except ValueError as exc:
+        p.error(str(exc))
     experimental_config_enabled = exp_cfg.get(
         "enable_experimental_config",
         False,
@@ -461,18 +458,20 @@ def parse_args():
     uniform_y_end_default = cfg.get("grid_uniform_y_end", None, float)
 
     # Now parse all arguments with defaults from config file
-    p = argparse.ArgumentParser(description="2-D Navier-Stokes solver")
-    p.add_argument("--backend", choices=("numpy", "openmp"), default="numpy",
+    p.add_argument("--backend", choices=("numpy", "openmp"), default=cfg.get("backend", "numpy"),
                    help="numerical backend (OpenMP requires python build_openmp.py)")
-    p.add_argument("--threads", type=int, help="OpenMP threads (default: OMP_NUM_THREADS or 1)")
-    p.add_argument("--pressure-backend", choices=("scipy", "pardiso"), default="scipy",
+    p.add_argument("--threads", type=int, default=cfg.get("threads", None, int),
+                   help="OpenMP threads (default: OMP_NUM_THREADS or 1)")
+    p.add_argument("--pressure-backend", choices=("scipy", "pardiso"),
+                   default=cfg.get("pressure_backend", "scipy"),
                    help="cached pressure direct solver (PARDISO requires oneMKL)")
-    p.add_argument("--pressure-threads", type=int,
+    p.add_argument("--pressure-threads", type=int, default=cfg.get("pressure_threads", None, int),
                    help="PARDISO threads (defaults to the flow team or OMP_NUM_THREADS or 1)")
-    p.add_argument("--openmp-stage", choices=("momentum", "full"), default="full",
+    p.add_argument("--openmp-stage", choices=("momentum", "full"), default=cfg.get("openmp_stage", "full"),
                    help="enable only the OpenMP flow kernels, or also moving-body IBM kernels")
-    p.add_argument("--config", type=str, default=default_config,
+    p.add_argument("--config", type=str, default=args_pre.config,
                    help="Path to configuration file")
+    p.add_argument("--study-config", action="append", default=[], help="TOML override, applied in order")
     p.add_argument("--experiment-config", type=str, default=args_pre.experiment_config,
                    help="Path to experimental cylinder configuration file")
     p.add_argument("--post-config", type=str, default=args_pre.post_config,
@@ -499,7 +498,8 @@ def parse_args():
                    default=cfg.get("save_dt", 0.5, float))
     p.add_argument("--outdir",   type=str,
                    default=cfg.get("outdir", default_outdir, str))
-    p.add_argument("--results-dir", help="directory for automatic analysis reports and plots")
+    p.add_argument("--results-dir", default=cfg.get("results_dir", None),
+                   help="directory for automatic analysis reports and plots")
     p.add_argument("--resume-from", type=str, default=cfg.get("resume_from", "", str),
                    help="Resume from a saved snapshot path instead of starting from t=0")
     p.add_argument("--resume-latest", type=str_to_bool,
@@ -3016,6 +3016,7 @@ def _run_auto_outputs(grid, args):
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    args = parse_args()
+    args = parse_args(_inputs)
     runtime_grid, loaded_from_file = get_runtime_grid(args)
+    save_resolved(args)
     run(args, grid=runtime_grid, grid_loaded_from_file=loaded_from_file)

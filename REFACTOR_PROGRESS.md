@@ -1,0 +1,80 @@
+# CFD repository refactor progress
+
+Phase 1 starts from `792944d` on `refactor/case-organization`. The solver,
+geometry, flow and pressure backends, analysis code, and study runners retain
+their existing layout.
+
+## Restored changes
+
+- The stash restored report-directory routing, restart-history handling, power
+  averaging and plotting changes, associated tests, and ignore rules. The TOML
+  changes in `main.py` were reconciled separately so those restored edits stay
+  available in the working tree.
+- The old tracked `cases/tandem_spacing_256x512/` tree has pending deletions,
+  including its runner and historical power CSV and PNG. The local ignored
+  `results/tandem_cylinders/` workspace is a newer suite with different run
+  directories, spacing coverage, analysis outputs, and scripts. The older
+  tracked files remain available in `792944d`; the phase commit does not
+  stage their deletions or move any historical outputs.
+- The stash backup and the untracked stash-command text file remain local.
+
+## TOML configuration
+
+```bash
+python main.py
+python main.py --config configs/migrated/tandem/spacing_03D.toml --backend openmp --threads 8
+python main.py --config configs/reference.toml --study-config my_overrides.toml --t_end 20
+python convert_config.py config.txt --experiment experimental_config.txt --post post_config.txt --out my_case.toml
+```
+
+The default entry point reads `configs/reference.toml`. The order is the
+existing driver fallbacks, `configs/defaults.toml`, the case TOML, any
+`--study-config` files in command-line order, then explicit CLI flags.
+Tables merge by key. Arrays, including `[[bodies]]`, replace the whole
+array. To change a body in a study TOML, supply every body that the run
+should use. Body roles map to the existing primary and downstream
+cylinders. The downstream body supports the existing equal-diameter
+tandem model and its spacing and monitoring settings. Its shape and free
+motion remain governed by the solver's existing tandem rules.
+
+Tables retain existing parameter names so field meanings, units, and
+sentinels remain traceable to the original input files. Lengths use the
+solver's domain units, times use its time units, rotation phases use
+degrees, and spacing and amplitudes expressed as ratios or percentages are
+dimensionless. `enable_experimental_config` retains the historical
+experimental-settings gate. Unknown TOML keys, incorrect types, and invalid
+basic ranges report errors. The existing driver still checks mode and
+geometry compatibility.
+
+The legacy TXT path still works with `--config`, `--experiment-config`,
+and `--post-config`. The grid and post-processing utilities can read an
+explicit TOML path through the compatibility reader. A normal CLI simulation
+writes a resolved configuration in its output directory with effective
+thread counts. Restarting into that directory adds a new configuration file
+and preserves earlier records.
+
+`configs/migration_manifest.json` maps all 21 configurations to their TXT
+sources and records checksums of the resolved legacy solver arguments. It
+covers the active defaults, documentation example, four Furi runs, newer
+tandem workspace, and the four archived spacing cases. The migration compared
+the actual parsed solver arguments before and after conversion.
+
+## Verification
+
+The targeted baseline passed 58 tests. After migration, 88 targeted tests
+passed, covering the 21 resolved configurations, precedence, body replacement,
+validation errors, restart configuration records, and the existing downstream,
+translation, spacing-runner, and follow-up analysis behavior.
+The isolated commit candidate passed all 30 TOML tests, then advanced a short
+simulation from `t=0` to `0.02` and restarted to `0.04`. Both the simulation
+and restart left separate resolved configuration records.
+
+## Remaining phases
+
+- Finish case and study organization, including a reproducible study runner
+  and manifest. Reconcile and track useful restored runner and analysis work
+  separately from generated data and the old-suite deletions.
+- Generalize geometry and motion before reorganizing solver and backend
+  modules. Keep experimental multigrid outside the simulation CLI.
+- Reorganize post-processing, output layouts, benchmarks, and HPC tooling.
+  Validate historical cases and Sol execution when those phases reach them.
