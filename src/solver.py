@@ -66,12 +66,14 @@ class FractionalStepSolver:
 
     def __init__(self, grid: CartesianGrid, bc: BoundaryConfig,
                  nu: float,
-                 ibm: ImmersedBoundary = None):
+                 ibm: ImmersedBoundary = None, *, pressure_backend="scipy",
+                 pressure_threads=None):
         self.grid = grid
         self.bc = bc
         self.nu = nu
         self.ibm = ibm
-        self._poisson = PoissonSolver(grid, bc)
+        self._poisson = PoissonSolver(grid, bc, backend=pressure_backend,
+                                      threads=pressure_threads)
         self._dxc = grid.dxc[:, np.newaxis]
         self._dyc = grid.dyc[np.newaxis, :]
         self._dx_cells = grid.dx_cells[:, np.newaxis]

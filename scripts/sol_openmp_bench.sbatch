@@ -18,5 +18,12 @@ for threads in 1 2 4 8 16 32 64 100; do
         counts+=("$threads")
     fi
 done
+if [[ ${1:-} == --pressure-benchmark ]]; then
+    shift
+    flow_threads=$((SLURM_CPUS_PER_TASK < 4 ? SLURM_CPUS_PER_TASK : 4))
+    "${single_task[@]}" "$python_cmd" benchmark_pressure.py --threads "${counts[@]}" \
+        --flow-threads "$flow_threads" --outdir "$run_root/pressure-benchmark" "$@"
+    exit
+fi
 "${single_task[@]}" "$python_cmd" benchmark_openmp.py --threads "${counts[@]}" \
     --outdir "$run_root/benchmark" "$@"

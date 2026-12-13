@@ -1,12 +1,13 @@
 """Process settings shared by the simulation CLI and benchmark workers."""
 
 import os
+import sys
 
 AVAILABLE_CPUS = (len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity")
                   else getattr(os, "process_cpu_count", os.cpu_count)())
 
 
-def configure_thread_environment():
+def configure_thread_environment(*, pardiso=False):
     """Set limits before importing NumPy, SciPy or the OpenMP runtime."""
     for name in ("OPENBLAS_NUM_THREADS", "OPENBLAS_DEFAULT_NUM_THREADS",
                  "MKL_NUM_THREADS", "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
@@ -14,6 +15,14 @@ def configure_thread_environment():
         os.environ[name] = "1"
     os.environ["OMP_DYNAMIC"] = "FALSE"
     os.environ["OMP_MAX_ACTIVE_LEVELS"] = "1"
+    if pardiso:
+        os.environ["MKL_DYNAMIC"] = "FALSE"
+        os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
+        os.environ["KMP_BLOCKTIME"] = "0"
+        os.environ["GOMP_SPINCOUNT"] = "0"
+        # Sol's documented GCC build can share its libgomp with oneMKL.
+        if sys.platform.startswith("linux"):
+            os.environ.setdefault("MKL_THREADING_LAYER", "GNU")
 
 
 def requested_threads(threads=None):

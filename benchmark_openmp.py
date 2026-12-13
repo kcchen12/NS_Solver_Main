@@ -24,7 +24,8 @@ CASES = ("stationary", "rotating", "translating", "free", "none")
 BACKENDS = ("numpy", "momentum", "full")
 
 
-def make_solver(nx, ny, case, backend="numpy", threads=1, *, compact=False, kernels=None):
+def make_solver(nx, ny, case, backend="numpy", threads=1, *, compact=False, kernels=None,
+                pressure_backend="scipy", pressure_threads=None):
     from src.boundary import BoundaryConfig
     from src.grid import CartesianGrid, build_nonuniform_grid_metadata
     from src.ibm import ImmersedBoundary
@@ -52,8 +53,9 @@ def make_solver(nx, ny, case, backend="numpy", threads=1, *, compact=False, kern
     elif case == "free":
         ibm.add_free_y_circle(0, 0, 0.5, initial_velocity_y=0.04, max_displacement=0.2,
                               free_theta=True, initial_angular_velocity=0.05)
-    solver = (FractionalStepSolver(grid, bc, 0.01, ibm) if kernels is None else
-              OpenMPFractionalStepSolver(grid, bc, 0.01, ibm, kernels=kernels))
+    pressure_options = dict(pressure_backend=pressure_backend, pressure_threads=pressure_threads)
+    solver = (FractionalStepSolver(grid, bc, 0.01, ibm, **pressure_options) if kernels is None else
+              OpenMPFractionalStepSolver(grid, bc, 0.01, ibm, kernels=kernels, **pressure_options))
     solver.init_fields(initial_v_perturbation=0.02)
     return solver
 
@@ -115,7 +117,6 @@ def run_worker(spec):
     import numpy as np
     import scipy
 
-    import src.poisson as pressure
     import src.solver as flow
 
     kernels = None
@@ -125,11 +126,12 @@ def run_worker(spec):
 
     timers = ComponentTimes()
     start = perf_counter()
-    with timers.patch(pressure, "build_poisson_matrix", "pressure_assembly_s"), \
-            timers.patch(pressure.spla, "factorized", "pressure_factor_s"):
-        solver = make_solver(spec["nx"], spec["ny"], spec["case"], spec["backend"],
-                             spec["threads"], kernels=kernels)
+    solver = make_solver(spec["nx"], spec["ny"], spec["case"], spec["backend"],
+                         spec["threads"], kernels=kernels,
+                         pressure_backend=spec.get("pressure_backend", "scipy"),
+                         pressure_threads=spec.get("pressure_threads"))
     init_time = perf_counter() - start
+    setup_peak = peak_memory_mib()
     for _ in range(spec["warmup"]):
         solver.step(solver.suggest_dt(cfl_target=0.25))
 
@@ -139,6 +141,7 @@ def run_worker(spec):
             (solver, "_advance_momentum", "momentum_s"),
             (solver, "_pressure_rhs", "pressure_rhs_s"),
             (solver._poisson, "solve", "pressure_solve_s"),
+            (solver._poisson, "_solve_linear", "pressure_linear_s"),
             (solver, "_correct_fields", "field_correction_s"),
             (solver.ibm, "apply", "ibm_s"),
             (solver.ibm, "advance_free_y_circles", "ibm_s"),
@@ -154,6 +157,7 @@ def run_worker(spec):
             history[step] = solver.t, 2 * solver.last_ibm_force_x, 2 * solver.last_ibm_force_y
         elapsed = perf_counter() - start
     peak = peak_memory_mib()
+    timers.seconds["pressure_solve_s"] += timers.seconds["pressure_linear_s"]
 
     # Comparing artifacts and calculating diagnostics are outside the timer.
     grid = solver.grid
@@ -175,6 +179,17 @@ def run_worker(spec):
             errors[f"{name}_max_abs_error"] = error
             errors[f"{name}_scaled_error"] = error / max(1.0, float(np.max(np.abs(baseline))))
     pressure_fraction = timers.seconds["pressure_solve_s"] / elapsed
+    pressure_stats = {}
+    if "pressure_backend" in spec:
+        poisson = solver._poisson
+        rhs = divergence / solver.suggest_dt(cfl_target=0.25)
+        pressure_stats = dict(
+            relative_pressure_residual_inf=float(poisson.relative_residual(rhs, poisson.solve(rhs))),
+            pressure_threads=poisson.threads, pressure_backend=poisson.backend,
+            peak_through_setup_mib=setup_peak,
+            pardiso_reported_peak_mib=poisson.reported_memory_mib,
+        )
+        poisson.close()
     result = dict(
         initialization_s=init_time, simulation_s=elapsed, peak_process_mib=peak,
         pressure_fraction=pressure_fraction, pressure_only_speedup_ceiling=1 / pressure_fraction,
@@ -182,7 +197,7 @@ def run_worker(spec):
         numpy_version=np.__version__, scipy_version=scipy.__version__,
         dt_end=float(solver.t), final_net_flux=float(flux),
         final_divergence_inf=float(np.max(np.abs(divergence))),
-        **timers.seconds, **errors,
+        **solver._poisson.setup_seconds, **timers.seconds, **errors, **pressure_stats,
     )
     print(json.dumps(result, allow_nan=False))
 
@@ -341,7 +356,10 @@ def main():
     parser.add_argument("--worker", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker is not None:
-        run_worker(json.loads(args.worker))
+        spec = json.loads(args.worker)
+        if spec.get("pressure_backend") == "pardiso":
+            configure_thread_environment(pardiso=True)
+        run_worker(spec)
     else:
         if min(args.threads) < 1 or args.steps < 1 or args.warmup < 0 or args.repeats < 1:
             parser.error("threads, steps and repeats must be positive, and warmup nonnegative")

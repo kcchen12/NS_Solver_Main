@@ -67,11 +67,14 @@ def _ghost_mode(face, bc):
 
 
 class OpenMPFractionalStepSolver(FractionalStepSolver):
-    def __init__(self, grid, bc, nu, ibm=None, *, threads=None, kernels=None):
+    def __init__(self, grid, bc, nu, ibm=None, *, threads=None, kernels=None,
+                 pressure_backend="scipy", pressure_threads=None):
         if grid.is_3d:
             raise ValueError("the OpenMP backend requires a 2D grid")
         self.kernels = OpenMPKernels(threads) if kernels is None else kernels
-        super().__init__(grid, bc, nu, ibm)
+        super().__init__(grid, bc, nu, ibm, pressure_backend=pressure_backend,
+                         pressure_threads=(self.kernels.threads if pressure_threads is None
+                                           else pressure_threads))
         self._native_dims = (grid.nx, grid.ny, self.kernels.threads)
         self._native_spacing = (grid.dx_cells, grid.dy_cells, grid.dxc, grid.dyc,
                                 np.diff(grid.xc_with_ghost), np.diff(grid.yc_with_ghost))

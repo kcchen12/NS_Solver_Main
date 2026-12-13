@@ -105,14 +105,71 @@ force integration, boundary passes, and output retain their Python orchestration
 Use `--openmp-stage momentum` to time the flow kernels with the NumPy IBM path,
 or the default `--openmp-stage full` to include the compiled IBM work.
 
-The cached SciPy sparse direct solve is shared by both backends. Pressure
-matrix assembly and factorization occur at initialization, followed by one
-solve per step. The solves can dominate after the other kernels get faster.
-Candidate improvements include evaluating a threaded sparse direct backend for
-the repeated one-RHS solve, reducing repeated moving-body geometry work, and
-tiling the pressure field transfers between C- and Fortran-order arrays.
-OpenMP bandwidth and synchronization costs can limit scaling well before 100
-threads, especially for smaller grids.
+Both flow backends use the cached SciPy pressure solver by default. The
+optional oneMKL pressure backend below shares the same pressure equations.
+OpenMP bandwidth and synchronization costs can limit scaling well before
+100 threads, especially for smaller grids.
+
+### Optional oneMKL pressure backend
+
+Select it independently of the flow backend with `--pressure-backend pardiso`.
+Install or load Intel's threaded oneMKL runtime. Set `NS_MKL_LIBRARY` to the
+full path of `mkl_rt.2.dll` on Windows or `libmkl_rt.so.2` on Linux if it is
+outside the loader's search path. Keep the matching oneMKL components and
+threading runtime available. [Intel oneMKL installation](https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl-download.html)
+
+```bash
+python main.py --backend openmp --threads 4 --pressure-backend pardiso --pressure-threads 8
+python benchmark_pressure.py --flow-threads 4 --threads 1 2 4 8 --grids 256x512 512x1024
+NS_REQUIRE_PARDISO=1 NS_PARDISO_SHEDDING=1 python -m pytest -q tests/test_pardiso.py
+```
+
+In PowerShell, use `$env:NS_MKL_LIBRARY = 'C:\path\to\mkl_rt.2.dll'` and
+set the test variables with `$env:NS_REQUIRE_PARDISO = '1'` and
+`$env:NS_PARDISO_SHEDDING = '1'`. NumPy flow can use PARDISO without a
+compiled flow library. With OpenMP flow, the pressure thread count defaults
+to the flow team size. With NumPy flow, it defaults to `OMP_NUM_THREADS` or one.
+
+The pressure matrix and boundary RHS entries are identical for both backends.
+The five-point finite-volume stencil has reciprocal off-diagonal sparsity on
+fluid rows. Nonuniform cell sizes generally give different coefficients in
+opposite directions. Dirichlet cells are identity rows with prescribed zero
+RHS. An all-Neumann system has a constant null space before the reference
+pressure is pinned. The pin replaces only the first row, making the stored
+pattern asymmetric while keeping its neighbors' equations. Identity rows
+also prevent treating the signed full matrix as positive definite. PARDISO
+therefore uses real nonsymmetric LU (type 11), zero-based CSR, and the fixed
+64-bit integer API. It analyzes and factorizes once per solver instance, then
+reuses the factors for each single-RHS solve. Changes to the grid or pressure
+boundary configuration require a new solver instance.
+
+Flow regions end before pressure begins. The CLI and benchmark set BLAS
+threads to one, disable nested teams and dynamic resizing, and make idle
+OpenMP workers wait passively. PARDISO temporarily sets its MKL thread budget
+on the calling thread and restores it after each phase. With a Linux GCC flow
+build, the default MKL threading layer is GNU. Set `MKL_THREADING_LAYER=INTEL`
+for a compatible Intel OpenMP flow build. Python callers should call
+`configure_thread_environment(pardiso=True)` before importing NumPy, SciPy,
+or loading either runtime.
+
+The pressure benchmark holds the flow team fixed and runs each sample in a
+fresh process. It reports assembly, PARDISO symbolic analysis, numeric
+factorization, native solves, full pressure-call time, total step time, and
+process memory peaks. SciPy's factorization timing includes its symbolic work.
+The first PARDISO analysis can include runtime initialization. PARDISO's
+internal peak estimate and the process high-water mark are separate metrics.
+The CSV reports speedup against SciPy at the same flow thread count and
+efficiency relative to one PARDISO thread. The JSONL log preserves completed
+samples if a benchmark is interrupted.
+
+For an iterative alternative, remove the prescribed-zero cells and the
+Neumann pin from the unknowns, then multiply each remaining equation by its
+negative cell area. The active system is symmetric positive definite: each
+shared face contributes a positive conductance and the prescribed values
+ground the active block. Conjugate gradients with an AMG preconditioner can
+then solve the existing equations. Check convergence against the residual
+of the original, unweighted system, especially on highly stretched grids.
+[PyAMG V-cycle preconditioning](https://pyamg.readthedocs.io/en/latest/generated/pyamg.multilevel.html)
 
 ### Numerical validation
 
@@ -172,6 +229,7 @@ in the submission shell, then submit from the repository root. [Sol hardware](ht
 ```bash
 sbatch --cpus-per-task=32 --mem=16G --time=02:00:00 scripts/sol_openmp_sim.sbatch --config config.txt
 sbatch --cpus-per-task=100 --mem=32G --time=04:00:00 scripts/sol_openmp_bench.sbatch
+sbatch --cpus-per-task=32 --mem=32G --time=04:00:00 scripts/sol_openmp_bench.sbatch --pressure-benchmark
 ```
 
 Both scripts request one task on one node, place one hardware thread per core,
@@ -186,6 +244,9 @@ snapshots or benchmark CSV, metadata, and plots go under
 `output/sol-openmp-JOBID/` by default. For comparable results, record the
 node type, CPU allocation, compiler and runtime, and keep all thread counts
 within the same node allocation.
+
+Load oneMKL in the submission environment for `--pressure-benchmark` or
+when forwarding `--pressure-backend pardiso` to the simulation script.
 
 ## Config Files
 

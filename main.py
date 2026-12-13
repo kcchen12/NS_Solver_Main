@@ -50,8 +50,10 @@ from src.threading_config import configure_thread_environment
 if __name__ == "__main__":
     _backend_parser = argparse.ArgumentParser(add_help=False)
     _backend_parser.add_argument("--backend", choices=("numpy", "openmp"), default="numpy")
-    if _backend_parser.parse_known_args()[0].backend == "openmp":
-        configure_thread_environment()
+    _backend_parser.add_argument("--pressure-backend", choices=("scipy", "pardiso"), default="scipy")
+    _backend_args = _backend_parser.parse_known_args()[0]
+    if _backend_args.backend == "openmp" or _backend_args.pressure_backend == "pardiso":
+        configure_thread_environment(pardiso=_backend_args.pressure_backend == "pardiso")
 
 import numpy as np
 
@@ -463,6 +465,10 @@ def parse_args():
     p.add_argument("--backend", choices=("numpy", "openmp"), default="numpy",
                    help="numerical backend (OpenMP requires python build_openmp.py)")
     p.add_argument("--threads", type=int, help="OpenMP threads (default: OMP_NUM_THREADS or 1)")
+    p.add_argument("--pressure-backend", choices=("scipy", "pardiso"), default="scipy",
+                   help="cached pressure direct solver (PARDISO requires oneMKL)")
+    p.add_argument("--pressure-threads", type=int,
+                   help="PARDISO threads (defaults to the flow team or OMP_NUM_THREADS or 1)")
     p.add_argument("--openmp-stage", choices=("momentum", "full"), default="full",
                    help="enable only the OpenMP flow kernels, or also moving-body IBM kernels")
     p.add_argument("--config", type=str, default=default_config,
@@ -1981,6 +1987,9 @@ def run(args, grid=None, grid_loaded_from_file=False):
     kernels = None
     solver_type = FractionalStepSolver
     ibm_type = ImmersedBoundary
+    pressure_backend = getattr(args, "pressure_backend", "scipy")
+    if pressure_backend == "pardiso" and decomp.size != 1:
+        raise ValueError("run the PARDISO backend in a single process")
     if getattr(args, "backend", "numpy") == "openmp":
         if decomp.size != 1:
             raise ValueError("run the OpenMP backend in a single process")
@@ -2384,8 +2393,12 @@ def run(args, grid=None, grid_loaded_from_file=False):
         bc,
         nu,
         ibm=ibm,
+        pressure_backend=pressure_backend,
+        pressure_threads=getattr(args, "pressure_threads", None),
         **({"kernels": kernels} if kernels is not None else {}),
     )
+    if is_root and args.verbose:
+        print(f"  Pressure solve: {pressure_backend} ({solver._poisson.threads} thread(s))")
     solver.init_fields(
         u0=bc.u_inf,
         v0=bc.v_inf,

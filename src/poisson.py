@@ -16,6 +16,8 @@ For purely Neumann systems (no outflow) the matrix is singular, so one
 reference pressure value is pinned to zero.
 """
 
+from time import perf_counter
+
 import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
@@ -172,9 +174,14 @@ class PoissonSolver:
     Builds and factorizes the sparse matrix once so repeated solves are cheap.
     """
 
-    def __init__(self, grid: CartesianGrid, bc: BoundaryConfig):
+    def __init__(self, grid: CartesianGrid, bc: BoundaryConfig, *,
+                 backend="scipy", threads=None):
+        if backend not in ("scipy", "pardiso"):
+            raise ValueError(f"unknown pressure backend: {backend!r}")
         self.grid = grid
         self.bc = bc
+        self.backend = backend
+        start = perf_counter()
         self._A, self._dirich_mask = build_poisson_matrix(grid, bc)
 
         if not _has_outflow_dirichlet(bc):
@@ -183,10 +190,23 @@ class PoissonSolver:
         else:
             self._regularised = False
 
-        self._solve_linear = spla.factorized(self._A.tocsc())
+        self.setup_seconds = {"pressure_assembly_s": perf_counter() - start}
+        if backend == "pardiso":
+            from src.pardiso import PardisoFactor
+            factor = PardisoFactor(self._A, threads)
+            self._solve_linear = factor
+            self.threads = factor.threads
+            self.setup_seconds.update(pressure_analysis_s=factor.analysis_s,
+                                      pressure_factor_s=factor.factor_s)
+            self.reported_memory_mib = factor.reported_memory_mib
+        else:
+            start = perf_counter()
+            self._solve_linear = spla.factorized(self._A.tocsc())
+            self.setup_seconds["pressure_factor_s"] = perf_counter() - start
+            self.threads = 1
+            self.reported_memory_mib = None
 
-    def solve(self, rhs: np.ndarray) -> np.ndarray:
-        """Solve ``laplacian(phi) = rhs``, returning phi of shape (nx, ny)."""
+    def _prepare_rhs(self, rhs):
         nx, ny = self.grid.nx, self.grid.ny
         if rhs.shape != (nx, ny):
             raise ValueError(f"rhs must have shape {(nx, ny)}, got {rhs.shape}")
@@ -195,6 +215,21 @@ class PoissonSolver:
         b[self._dirich_mask] = 0.0
         if self._regularised:
             b[0] = 0.0
+        return b
 
-        phi_flat = self._solve_linear(b)
-        return phi_flat.reshape((nx, ny), order="F")
+    def solve(self, rhs: np.ndarray) -> np.ndarray:
+        """Solve ``laplacian(phi) = rhs``, returning phi of shape (nx, ny)."""
+        b = self._prepare_rhs(rhs)
+        if self.backend == "pardiso":
+            b = np.asarray(b, dtype=np.float64)
+        return self._solve_linear(b).reshape((self.grid.nx, self.grid.ny), order="F")
+
+    def relative_residual(self, rhs, phi):
+        """Return the normalized infinity-norm residual before explicit BC writes."""
+        b = self._prepare_rhs(rhs)
+        residual = self._A @ phi.ravel(order="F") - b
+        return np.linalg.norm(residual, np.inf) / max(1.0, np.linalg.norm(b, np.inf))
+
+    def close(self):
+        if self.backend == "pardiso":
+            self._solve_linear.close()
