@@ -94,3 +94,25 @@ def test_saved_domain_must_match_config(analysis, tmp_path):
     path.write_text(path.read_text().replace("x_max = 50", "x_max = 100"))
     with pytest.raises(ValueError, match="saved x_max"):
         analysis.load_run(config, run)
+
+
+def test_archived_histories_use_recorded_damping_and_require_matching_grid(analysis, tmp_path):
+    config = tmp_path / "configs/spacing_20D"
+    run = tmp_path / "output/spacing_20D"
+    results = tmp_path / "results/spacing_20D"
+    saved_run(config, run)
+    (run / "simulation/snap_100.0000.npz").unlink()
+    (config / "experimental_config.txt").write_text(
+        "cylinder_downstream = true\ncylinder_free_y_damping = 99\n")
+    (results / "aero_report.txt").write_text("Y damping (c)     : 2\n")
+    np.savez(results / "nonuniform_grid.npz", nx=384, ny=512, x_min=-10, x_max=50,
+             y_min=-20, y_max=20, uniform_x_start=-2, uniform_x_end=40,
+             uniform_y_start=-4, uniform_y_end=4)
+    with pytest.raises(ValueError, match="no snapshots"):
+        analysis.load_run(config, run)
+    history = analysis.load_run(config, run, histories_only=True)
+    np.testing.assert_allclose(history["total"], 10)
+    path = config / "config.txt"
+    path.write_text(path.read_text().replace("x_max = 50", "x_max = 100"))
+    with pytest.raises(ValueError, match="saved x_max"):
+        analysis.load_run(config, run, histories_only=True)

@@ -474,6 +474,7 @@ def plot_snapshot_key(
     comp_idx: Optional[int] = None,
     x_scale: float = 1.0,
     y_scale: float = 1.0,
+    results_dir: str = DEFAULT_RESULTS_DIR,
 ) -> None:
     """Plot one array key from a snapshot file."""
     if not os.path.exists(file_path):
@@ -498,7 +499,7 @@ def plot_snapshot_key(
     ax.set_ylabel('y', fontsize=10)
 
     if save_name:
-        save_path = _result_path(save_name)
+        save_path = _result_path(save_name, results_dir=results_dir)
         fig.savefig(save_path, dpi=150, bbox_inches="tight")
         print(f"Saved figure: {save_path}")
     else:
@@ -833,8 +834,10 @@ def main(argv=None):
                         ))
     parser.add_argument("--drop-final-sample", action="store_true",
                         help="drop the final endpoint sample in coefficient plots")
+    parser.add_argument("--results-dir", default=DEFAULT_RESULTS_DIR,
+                        help="directory for saved plots and animations")
     parser.add_argument("--snapshot-dir", type=str, default="output",
-                        help="directory searched for snap_*.npz when building a vorticity video")
+                        help="directory searched for snap_*.npz for the latest snapshot or a vorticity video")
     parser.add_argument("--config", type=str, default="config.txt",
                         help="solver configuration file used for cylinder overlays")
     parser.add_argument("--video-fps", type=int, default=12,
@@ -863,7 +866,8 @@ def main(argv=None):
             plot_coeff_history(coeff_path, args.save,
                                coeff_t_min=args.coeff_t_min,
                                settled_coeff_t_min=args.settled_coeff_t_min,
-                               drop_final_sample=args.drop_final_sample)
+                               drop_final_sample=args.drop_final_sample,
+                               results_dir=args.results_dir)
         except Exception as e:
             print(f"Error plotting coefficients: {e}", file=sys.stderr)
             sys.exit(8)
@@ -871,9 +875,9 @@ def main(argv=None):
 
     if args.plot_ibm:
         if args.file is None:
-            latest = find_latest_snapshot()
+            latest = find_latest_snapshot(args.snapshot_dir)
             if latest is None:
-                print("No snapshot file specified and none found in 'output/'",
+                print(f"No snapshots found in {args.snapshot_dir}",
                       file=sys.stderr)
                 parser.print_help()
                 sys.exit(1)
@@ -888,6 +892,7 @@ def main(argv=None):
             plot_ibm_forcing(
                 args.file,
                 save_name=save_name,
+                results_dir=args.results_dir,
                 x_scale=args.x_scale,
                 y_scale=args.y_scale,
             )
@@ -902,6 +907,7 @@ def main(argv=None):
             plot_vorticity_video(
                 snapshot_dir=args.snapshot_dir,
                 save_name=save_name,
+                results_dir=args.results_dir,
                 fps=args.video_fps,
                 frame_stride=args.video_frame_stride,
                 verbose=args.verbose,
@@ -914,9 +920,9 @@ def main(argv=None):
         return
 
     if args.file is None:
-        latest = find_latest_snapshot()
+        latest = find_latest_snapshot(args.snapshot_dir)
         if latest is None:
-            print("No snapshot file specified and none found in 'output/'",
+            print(f"No snapshots found in {args.snapshot_dir}",
                   file=sys.stderr)
             parser.print_help()
             sys.exit(1)
@@ -940,6 +946,7 @@ def main(argv=None):
             args.file,
             key,
             save_name=args.save,
+            results_dir=args.results_dir,
             slice_idx=args.slice,
             comp_idx=args.comp,
             x_scale=args.x_scale,

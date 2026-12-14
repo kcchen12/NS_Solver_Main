@@ -1,30 +1,30 @@
 # CFD repository refactor progress
 
-Phase 1 starts from `792944d` on `refactor/case-organization`. The solver,
-geometry, flow and pressure backends, analysis code, and study runners retain
-their existing layout.
+Work started from `792944d` on `refactor/case-organization`. Phase 1 was
+committed as `d39dfa8`. The notes for each phase describe its state at the time.
+Current usage is in the [README](README.md) and [migration guide](docs/MIGRATION.md).
 
-## Restored changes
+## Phase 1 restored changes
 
 - The stash restored report-directory routing, restart-history handling, power
   averaging and plotting changes, associated tests, and ignore rules. The TOML
   changes in `main.py` were reconciled separately so those restored edits stay
   available in the working tree.
-- The old tracked `cases/tandem_spacing_256x512/` tree has pending deletions,
+- The old tracked `cases/tandem_spacing_256x512/` tree had pending deletions,
   including its runner and historical power CSV and PNG. The local ignored
   `results/tandem_cylinders/` workspace is a newer suite with different run
   directories, spacing coverage, analysis outputs, and scripts. The older
-  tracked files remain available in `792944d`; the phase commit does not
-  stage their deletions or move any historical outputs.
+  tracked files were restored from the index in Phase 2. Their power figure
+  and CSV have the same Git object IDs as in Phase 1.
 - The stash backup and the untracked stash-command text file remain local.
 
 ## TOML configuration
 
 ```bash
 python main.py
-python main.py --config configs/migrated/tandem/spacing_03D.toml --backend openmp --threads 8
+python main.py --case tandem/spacing_03D --backend openmp --threads 8
 python main.py --config configs/reference.toml --study-config my_overrides.toml --t_end 20
-python convert_config.py config.txt --experiment experimental_config.txt --post post_config.txt --out my_case.toml
+python -m tools.convert_config config.txt --experiment experimental_config.txt --post post_config.txt --out my_case.toml
 ```
 
 The default entry point reads `configs/reference.toml`. The order is the
@@ -69,17 +69,7 @@ The isolated commit candidate passed all 30 TOML tests, then advanced a short
 simulation from `t=0` to `0.02` and restarted to `0.04`. Both the simulation
 and restart left separate resolved configuration records.
 
-## Remaining phases
-
-- Finish case and study organization, including a reproducible study runner
-  and manifest. Reconcile and track useful restored runner and analysis work
-  separately from generated data and the old-suite deletions.
-- Generalize geometry and motion before reorganizing solver and backend
-  modules. Keep experimental multigrid outside the simulation CLI.
-- Reorganize post-processing, output layouts, benchmarks, and HPC tooling.
-  Validate historical cases and Sol execution when those phases reach them.
-
-## Phase 2 complete
+## Phase 2 complete (c9472dc)
 
 The reference and 20 named cases retain all 21 original argument hashes.
 Use `python main.py --case tandem/spacing_03D` or an explicit TOML or TXT
@@ -96,7 +86,7 @@ The backup stash and unrelated local text file remain.
 fixture with no earlier checkpoint. After lengthening that smoke example to
 t=0.25, all 3 study tests passed including checkpoint resumption and locking.
 
-## Phase 3 complete
+## Phase 3 complete (0181fac)
 
 Shape and Pose describe geometry on the two face grids. FaceMasks dispatches
 existing kernels, retaining OpenMP overrides. Prescribed motion, structural
@@ -108,7 +98,7 @@ and restart state stay with IBM.
 IBM, translation, tandem, solver and OpenMP checks passed 113 tests with
 one opt-in long wake test deferred to Phase 6.
 
-## Phase 4 complete
+## Phase 4 complete (c39f05f)
 
 The numerical modules and runtime grid, time loop and checkpoint handling are
 under src/solver. src/configuration contains parsing, schema and CLI validation.
@@ -122,7 +112,7 @@ Built the OpenMP DLL with local GCC. With the fresh DLL and installed oneMKL,
 24x16 simulation reached t=0.01 with MPI, HDF5, OpenMP and PARDISO imports
 disabled.
 
-## Phase 5 complete
+## Phase 5 complete (3cb9ed1)
 
 Moved single-run analysis, plotting, benchmark workers, launch scripts and
 development tools into their workflow directories. Legacy Python entry points
@@ -137,3 +127,26 @@ study power, resumption, and three mocked Slurm launches. Ran strong and weak
 scaling at 1 and 2 threads and SciPy/PARDISO benchmarks on small grids. A named
 tandem CLI case reached t=0.05 using 2 flow threads and 1 pressure thread.
 All HPC testing was local.
+
+## Phase 6 complete
+
+The full local suite passed 269 tests in 204.92 seconds with no failures or
+skips, including both long wake checks. All 21 original TXT inputs matched the
+TOMLs and stored hashes. Against d39dfa8, 32 short-run snapshots from nine
+setups matched exactly across all fields and metadata. Rebuilt the OpenMP and
+AMGCL DLLs. Validated SciPy, PARDISO, PyAMG, geometric multigrid and AMGCL.
+The archived pilot's six Jacobi nonconvergences at 700 iterations reproduced.
+
+Recovered comparison tables from archived reports, grids and velocity histories
+with exact matches for all nine spacings and six outlet metrics. The local
+tandem archive lacks raw snapshots. Regenerated Furi analyses separately.
+Added history-only and routing regressions, scoped pytest discovery to tests/
+to avoid archived copies, and checked the documented commands, PowerShell
+syntax, mocked Slurm launches and local links. The pending paths were reviewed
+as moves or compatibility imports. The historical power CSV and PNG match the
+original Git objects. The backup stash and unrelated text file remain local.
+
+See [validation](docs/VALIDATION.md), [configuration](docs/CONFIGURATION.md),
+[structure](docs/README.md) and [migration](docs/MIGRATION.md). The branch is
+ready for local merge review. Linux and actual Sol execution remain unverified.
+The next geometry work needs dedicated surface-force and reference validation.

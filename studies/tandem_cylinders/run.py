@@ -106,6 +106,11 @@ def run_case(case, check_only, overwrite):
         return
     if overwrite:
         clear_run_outputs(work)
+    elif not any(Path(args.outdir).glob("snap_*.npz")) and any(
+        Path(args.results_dir).glob("*velocity_squared.csv")
+    ):
+        raise RuntimeError("Archived histories exist without restart snapshots. "
+                           "Use studies/spacing.toml for a fresh run in a separate folder.")
     if prepare_restart(main, args):
         main.execute(args)
 

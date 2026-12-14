@@ -1,6 +1,6 @@
 # Coarse tandem-cylinder spacing sweep
 
-Grid: 256 x 512. Configs copy the repository's current Re_D=100, D=1,
+Grid: 256 x 512. Configs copy the original campaign's Re_D=100, D=1,
 t_end=100, save_dt=0.1, stretched grid, and independent free-Y motion for
 both cylinders. All other physical parameters are held constant.
 
@@ -11,19 +11,21 @@ are respectively 1D, 2D, 4D, 6D. With the upstream center initially at
 From the repository root, launch every prepared case concurrently:
 
 ```powershell
-.\cases\tandem_spacing_256x512\run_all.ps1
+.\studies\tandem_256x512\run_all.ps1
 ```
 
 Validate configs without simulating:
 
 ```powershell
-.\cases\tandem_spacing_256x512\run_all.ps1 -Check
+.\studies\tandem_256x512\run_all.ps1 -Check
 ```
 
 Use `-Jobs 1` for sequential runs, or `-Python 'C:\path\to\python.exe'`
 to select an interpreter with the repository requirements installed.
-The Python equivalent is `python cases/tandem_spacing_256x512/run_all.py`.
+The Python equivalent is `python studies/tandem_256x512/run_all.py`.
 For one case, add `--case spacing_3D` to the Python command.
+
+The launchers are tracked under studies/tandem_256x512. Paths below are relative to cases/tandem_spacing_256x512. Regenerated overview figures and tables go to output/studies/tandem_256x512/power_graphs. The archived summary stays here.
 
 Each case has its own `config.txt` and `experimental_config.txt`. The shared
 `post_config.txt` includes the requested aerodynamic output flags exactly;
@@ -46,7 +48,7 @@ These are coarse exploratory runs. No fine-grid campaign is included yet.
 Generate mechanical harvested-power graphs from the saved velocity histories:
 
 ```powershell
-.\.venv\Scripts\python.exe .\cases\tandem_spacing_256x512\generate_power_graphs.py
+.\.venv\Scripts\python.exe .\studies\tandem_256x512\generate_power_graphs.py
 ```
 
 Power is `P=c*y_dot^2` with the saved Y damping coefficient (c=2 for these

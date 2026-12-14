@@ -44,25 +44,42 @@ def normalized_means(run, single_mean, start, end):
             for key in ("upstream", "downstream", "total")]
 
 
-def load_run(config_folder, run_folder):
+def load_run(config_folder, run_folder, *, histories_only=False):
     """Require a complete motion history and matching saved domain/grid metadata."""
     managed = (run_folder / "input.toml").is_file()
     config = ConfigParser(str(run_folder / "input.toml" if managed else config_folder / "config.txt"))
     output = run_folder if managed else run_folder / "simulation"
     results = run_folder if managed else case_results_dir(run_folder.parents[1], run_folder.name)
-    snapshots = sorted(output.glob("snap_*.npz"))
-    if not snapshots:
-        raise ValueError(f"{run_folder.name}: no snapshots; finish its simulation first")
     target = config.get("t_end", dtype=float)
-    with np.load(snapshots[-1], allow_pickle=False) as snapshot:
-        if float(snapshot["t"]) < target - 1e-8:
-            raise ValueError(f"{run_folder.name}: simulation has not reached t={target:g}")
-        tandem = bool(snapshot["meta_cylinder_downstream_enabled"])
-        damping = float(snapshot["meta_cylinder_free_y_damping"])
-        for key in ("nx", "ny", "x_min", "x_max", "y_min", "y_max"):
-            if not np.isclose(float(snapshot[f"meta_{key}"]), config.get(key, dtype=float)):
-                raise ValueError(f"{run_folder.name}: saved {key} does not match its current config")
+    domain_keys = ("nx", "ny", "x_min", "x_max", "y_min", "y_max")
+    if histories_only:
+        report = (results / "aero_report.txt").read_text(encoding="utf8")
+        saved = [line.split(":", 1)[1] for line in report.splitlines()
+                 if line.startswith("Y damping (c)") and ":" in line]
+        if len(saved) != 1:
+            raise ValueError(f"{run_folder.name}: missing or ambiguous saved damping")
+        damping = float(saved[0])
+        tandem = (results / "tandem_y_velocity_squared.csv").is_file()
+        experiment = ConfigParser(str(config_folder / "experimental_config.txt"))
+        if experiment.get("cylinder_downstream", False, bool) != tandem:
+            raise ValueError(f"{run_folder.name}: monitor and configured body count differ")
+    else:
+        snapshots = sorted(output.glob("snap_*.npz"))
+        if not snapshots:
+            raise ValueError(f"{run_folder.name}: no snapshots; use --histories-only for archived reports")
+        with np.load(snapshots[-1], allow_pickle=False) as snapshot:
+            if float(snapshot["t"]) < target - 1e-8:
+                raise ValueError(f"{run_folder.name}: simulation has not reached t={target:g}")
+            tandem = bool(snapshot["meta_cylinder_downstream_enabled"])
+            damping = float(snapshot["meta_cylinder_free_y_damping"])
+            for key in domain_keys:
+                if not np.isclose(float(snapshot[f"meta_{key}"]), config.get(key, dtype=float)):
+                    raise ValueError(f"{run_folder.name}: saved {key} does not match its current config")
     with np.load(results / "nonuniform_grid.npz", allow_pickle=False) as grid:
+        if histories_only:
+            for key in domain_keys:
+                if not np.isclose(float(grid[key]), config.get(key, dtype=float)):
+                    raise ValueError(f"{run_folder.name}: saved {key} does not match its current config")
         for key in ("uniform_x_start", "uniform_x_end", "uniform_y_start", "uniform_y_end"):
             if not np.isclose(float(grid[key]), config.get("grid_" + key, dtype=float)):
                 raise ValueError(f"{run_folder.name}: saved concentration region differs from config")
@@ -136,7 +153,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--t-min", type=float,
                         help="Override the shared start time from the power post config")
-    parser.add_argument("--study", type=Path, help="Directory produced by studies/spacing.toml")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--histories-only", action="store_true",
+                           help="Use archived reports, grids and velocity histories without snapshots")
+    selection.add_argument("--study", type=Path, help="Directory produced by studies/spacing.toml")
     parser.add_argument("--outdir", type=Path, help="Destination for the comparison reports")
     args = parser.parse_args()
     post_config = SUITE / "configs" / "post_config.txt"
@@ -149,8 +169,10 @@ def main():
                 if name in folders:
                     parser.error(f"multiple runs for {name}, expected a single spacing campaign")
                 folders[name] = args.study / run["id"]
-        if "spacing_20D" not in folders:
-            parser.error("need a completed spacing_20D case")
+        required = {"spacing_20D", "single_cylinder_outlet_50", "tandem_spacing_20D_outlet_100"}
+        missing = required.difference(folders)
+        if missing:
+            parser.error("missing completed control cases: " + ", ".join(sorted(missing)))
         post_config = folders["spacing_20D"] / "input.toml"
     start = args.t_min
     if start is None:
@@ -160,7 +182,7 @@ def main():
         parser.error("harvested-power start time must be finite")
     def load_case(name):
         work = folders[name] if args.study else case_output_dir(SUITE, name)
-        return load_run(SUITE / "configs" / name, work)
+        return load_run(SUITE / "configs" / name, work, histories_only=args.histories_only)
 
     single = load_case("single_cylinder_outlet_50")
     extended = load_case("tandem_spacing_20D_outlet_100")
@@ -170,7 +192,10 @@ def main():
         raise ValueError(f"Need a shared motion history after t={start:g}; runs end at t={end:g}")
     baseline = mean_over(single["t"], single["total"], start, end)
     normalized_means(reference, baseline, start, end)
-    destination = args.outdir or (args.study or SUITE) / "comparisons"
+    if args.histories_only:
+        destination = args.outdir or SOURCE.parents[1] / "output/studies/tandem-archive/comparisons"
+    else:
+        destination = args.outdir or (args.study or SUITE) / "comparisons"
     destination.mkdir(parents=True, exist_ok=True)
     compare_domains(reference, extended, start, end, destination,
                     coeff_t_min=0.0 if args.t_min is None else args.t_min)

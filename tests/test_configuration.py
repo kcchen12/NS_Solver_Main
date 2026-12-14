@@ -75,3 +75,27 @@ def test_resolved_restart_keeps_each_snapshot(tmp_path, monkeypatch):
     assert len(saved) == 2
     assert all(entry["nx"] == 80 for entry in saved)
     assert {entry["resume_from"] for entry in saved} == {"", "snap_000.10.npz"}
+
+
+def test_named_case_routes_and_truncated_resolved_config(tmp_path, monkeypatch):
+    from src.configuration import read_inputs
+    from src.run_output import route_outputs
+
+    flags = ["--case", "tandem/spacing_03D", "--grid-type", "uniform", "--truncate-y-cells", "2"]
+    monkeypatch.setattr(sys, "argv", ["main.py", *flags])
+    inputs = read_inputs(flags, ROOT)
+    args = parse_args(inputs)
+    route_outputs(args, inputs[0], tmp_path)
+    assert Path(args.outdir).parent == tmp_path / "output/runs/tandem-spacing_03D"
+    assert Path(args.results_dir) == Path(args.outdir) / "reports"
+    config = tomllib.loads(save_resolved(args).read_text(encoding="utf8"))
+    assert len(config["resolved"]["_truncated_yf"]) == args.ny + 1
+
+    override = tmp_path / "paths.toml"
+    override.write_text('[output]\noutdir="chosen"\nresults_dir="custom"\n')
+    flags.extend(["--study-config", str(override), "--outdir", "explicit"])
+    monkeypatch.setattr(sys, "argv", ["main.py", *flags])
+    inputs = read_inputs(flags, ROOT)
+    args = parse_args(inputs)
+    route_outputs(args, inputs[0], tmp_path)
+    assert (args.outdir, args.results_dir) == ("explicit", "custom")

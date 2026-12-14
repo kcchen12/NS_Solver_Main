@@ -37,6 +37,8 @@ every time step.
 
 ## Methods and reproduction
 
+Run from the repository root. The historical active-block pilot is available with `python experiments/iterative_pilot.py` and saves `output/experiments/iterative_pilot.json`. Install PyAMG in the experiment environment. The production CLI exposes SciPy and PARDISO. Choose fresh benchmark output directories for each invocation.
+
 - **SciPy** uses the existing cached sparse direct factorization.
 - **PARDISO** uses the existing cached oneMKL analysis and factorization,
   with a separate thread budget for the solve.
@@ -66,8 +68,8 @@ With PyAMG, SciPy 1.14 or later, and oneMKL available in the experiment environm
 run the Python-only comparison and the long cylinder wake check as follows.
 
 ```bash
-python experiments/pressure_multigrid.py --outdir output/multigrid
-python experiments/validate_multigrid.py --method amg --shedding --out output/multigrid/amg-validation.json
+python experiments/pressure_multigrid.py --outdir output/experiments/multigrid
+python experiments/validate_multigrid.py --method amg --shedding --out output/experiments/multigrid/amg-validation.json
 ```
 
 For the native experiment, unpack AMGCL 1.5.0 in `$AMGCL_HEADERS`, then build
@@ -76,13 +78,13 @@ a `.dll` output name. The existing native flow library is used by default.
 Pass `--flow-threads 0` to run with NumPy flow instead.
 
 ```bash
-mkdir -p output
+mkdir -p output/experiments
 g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -shared -fPIC -I"$AMGCL_HEADERS" \
-    experiments/amgcl_pressure.cpp -o output/amgcl_pressure.so
+    experiments/amgcl_pressure.cpp -o output/experiments/amgcl_pressure.so
 python experiments/pressure_multigrid.py --methods scipy pardiso amg geometric amgcl \
-    --amgcl-library output/amgcl_pressure.so --native-threads 1 4 8 --outdir output/multigrid-native
+    --amgcl-library output/experiments/amgcl_pressure.so --native-threads 1 4 8 --outdir output/experiments/multigrid-native
 python experiments/validate_multigrid.py --method amgcl --threads 4 --shedding \
-    --library output/amgcl_pressure.so --out output/multigrid-native/amgcl-validation.json
+    --library output/experiments/amgcl_pressure.so --out output/experiments/multigrid-native/amgcl-validation.json
 ```
 
 Each sample runs in a fresh process at a fixed flow thread count, times setup

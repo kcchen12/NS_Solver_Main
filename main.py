@@ -1,42 +1,7 @@
-"""
-main.py — 2-D incompressible Navier-Stokes solver driver.
+"""Run the 2-D MAC solver and coordinate checkpoints, reports, and plots.
 
-Simulates **uniform flow in a 2-D box** using:
-    - MAC staggered Cartesian grid
-    - Finite-volume spatial discretisation
-    - SSP-RK3 time integration
-    - Fractional-step (projection) pressure-velocity coupling
-    - Convective outflow at the right boundary
-    - No-slip walls on top and bottom
-    - Inflow at the left boundary
-    - (Optional) Immersed-boundary cylinder demo
-
-Usage
------
-Serial run (reads configs/reference.toml by default)::
-
-    python main.py
-
-OpenMP run::
-
-    python build_openmp.py
-    python main.py --backend openmp --threads 4
-
-Command-line arguments override config file values::
-
-    --config    Path to TOML or legacy TXT        [default: configs/reference.toml]
-    --nx        Number of cells in x             [default: from config]
-    --ny        Number of cells in y             [default: from config]
-    --lx        Domain length in x               [default: from config]
-    --ly        Domain length in y               [default: from config]
-    --re        Reynolds number                  [default: from config]
-    --t_end     End time                         [default: from config]
-    --cfl       Target CFL number                [default: from config]
-    --save_dt   Interval between snapshots       [default: from config]
-    --outdir    Output directory                 [default: from config]
-    --cylinder  Add an immersed-boundary cylinder [flag]
-    --experiment-config  Path to experimental cylinder config [default: experimental_config.txt]
-    --plot      Save matplotlib plots at the end  [default: from post config]
+Use --case for repository cases, --config for TOML or legacy TXT, and
+--study-config for ordered TOML overrides. See docs/CONFIGURATION.md.
 """
 
 import argparse

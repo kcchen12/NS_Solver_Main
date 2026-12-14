@@ -22,7 +22,7 @@ from analysis.visualization.viewer import plot_coeff_history
 
 def main():
     base = ROOT / "results/cases_for_furi/results"
-    destination = base / "analysis_t165_hann4"
+    destination = ROOT / "output/studies/furi/analysis_t165_hann4"
     cases = {
         "01_stationary_from_t100_t225": base / "01_stationary_from_t100_t225/latest_run/aero.csv",
         "02_y_oscillation_from_t100_t225": base / "02_y_oscillation_from_t100_t225/aero.csv",

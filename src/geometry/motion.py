@@ -54,8 +54,6 @@ class TranslatingCircleSpec:
             float(self.amplitude_y * scale),
         )
 
-
-
     @property
     def geometry(self):
         return Shape("circle", self.radius)

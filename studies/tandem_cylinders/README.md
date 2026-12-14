@@ -1,7 +1,10 @@
 # Tandem-cylinder studies
 
+For fresh runs use `python -m studies.run studies/spacing.toml` and the [study guide](../../docs/CONFIGURATION.md).
+The campaign launchers here operate on the historical `results/tandem_cylinders/` workspace. They require its local TXT inputs. With only archived reports, grids and velocity histories available, run `python studies/tandem_cylinders/compare_results.py --histories-only` to regenerate the tables in a separate output folder.
+
 ```text
-tandem_cylinders/
+results/tandem_cylinders/
   configs/
     post_config.txt                  shared post-processing settings
     <case>/                          config.txt and experimental_config.txt
@@ -13,6 +16,7 @@ tandem_cylinders/
   results/<case>/                    grid metadata, velocity histories, reports, and plots
   analysis/                          spacing-sweep power graphs and tables
   comparisons/                       normalized power and outlet comparisons
+studies/tandem_cylinders/
   run.ps1 / run.py                    run or validate the study
   plot_power.py                      regenerate spacing-sweep power graphs
   compare_results.py                 regenerate baseline and outlet comparisons
@@ -36,12 +40,12 @@ region [-2, 40]. The extended outlet preserves the local dx=0.141414D there.
 
 Run these commands from the repository root. The default run resumes each case
 from its latest snapshot and refreshes the power plots and comparisons after the
-batch succeeds.
+batch succeeds. If the histories are present but restart snapshots are offline, use the isolated TOML runner to start a new campaign.
 
 ```powershell
-.\results\tandem_cylinders\run.ps1
-.\results\tandem_cylinders\run.ps1 -Check
-.\results\tandem_cylinders\run.ps1 -Case spacing_07D -Check
+.\studies\tandem_cylinders\run.ps1
+.\studies\tandem_cylinders\run.ps1 -Check
+.\studies\tandem_cylinders\run.ps1 -Case spacing_07D -Check
 ```
 
 `-Jobs` controls concurrency and defaults to five. `-SpacingOnly` selects the
@@ -54,9 +58,9 @@ extended-outlet cases.
 ## Regenerate plots from saved data
 
 ```powershell
-.\.venv\Scripts\python.exe .\results\tandem_cylinders\plot_power.py
-.\.venv\Scripts\python.exe .\results\tandem_cylinders\compare_results.py
-.\results\tandem_cylinders\regenerate_drag_plots.ps1
+.\.venv\Scripts\python.exe .\studies\tandem_cylinders\plot_power.py
+.\.venv\Scripts\python.exe .\studies\tandem_cylinders\compare_results.py
+.\studies\tandem_cylinders\regenerate_drag_plots.ps1
 ```
 
 - `analysis/normalized_total_power_vs_spacing.png` shows total tandem

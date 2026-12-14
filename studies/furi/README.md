@@ -1,8 +1,8 @@
 # Re=100 640x1280 Restart Campaign
 
-This folder contains runnable configuration files for four runs:
+The launchers use the four TOML inputs in cases/furi.
 
-1. `00_stationary_spinup_t0_t100`: stationary cylinder from `t=0` to `t=100`
+1. `00_stationary_spinup_t0_t100`: stationary cylinder from `t=0` to `t=101`
 2. `01_stationary_from_t100_t225`: stationary cylinder resumed from the spin-up
 3. `02_y_oscillation_from_t100_t225`: free transverse cylinder DoF resumed from the spin-up
 4. `03_rotation_from_t100_t225`: free angular/theta cylinder DoF resumed from the spin-up
@@ -18,9 +18,9 @@ For a stationary cylinder near `Re=100`, the expected Strouhal number is roughly
 T_shed ~= D / (St * U) = 1 / 0.16 = 6.25
 ```
 
-The production cases run from `t=100` to `t=225`, or about 20 shedding periods
-after the shared established stationary state. They use `save_dt = 0.25`, which
-is about 25 binary `.npz` snapshots per shedding period.
+The production cases run from `t=100.9001` to `t=225`, or about 20 shedding periods
+after the shared established stationary state. They use `save_dt = 0.1`, which
+is about 62 binary `.npz` snapshots per shedding period.
 
 If your measured shedding period differs, edit `t_end` and/or `save_dt` in the
 three production config files.
@@ -30,16 +30,16 @@ three production config files.
 Run from the repository root.
 
 ```powershell
-.\results\cases_for_furi\run_00_spinup.ps1
-.\results\cases_for_furi\run_01_stationary.ps1
-.\results\cases_for_furi\run_02_y_oscillation.ps1
-.\results\cases_for_furi\run_03_rotation.ps1
+.\studies\furi\run_00_spinup.ps1
+.\studies\furi\run_01_stationary.ps1
+.\studies\furi\run_02_y_oscillation.ps1
+.\studies\furi\run_03_rotation.ps1
 ```
 
 Or run everything sequentially:
 
 ```powershell
-.\results\cases_for_furi\run_all.ps1
+.\studies\furi\run_all.ps1
 ```
 
 The three production cases all resume from:
@@ -48,12 +48,8 @@ The three production cases all resume from:
 results/cases_for_furi/output/00_stationary_spinup_t0_t100/snap_100.9001.npz
 ```
 
-## Case Parameters To Edit
+## Motion and analysis
 
-- Free Y motion is controlled by:
-  `experimental_config_y_dof.txt`
-- Free theta motion is controlled by:
-  `experimental_config_theta_dof.txt`
-- Prescribed cylinder translation/rotation in the run configs should stay:
-  `cylinder_translation_mode = stationary`
-  `cylinder_rotation_mode = stationary`
+The three continuations request the saved state at t=100.9001. Check the actual snapshot filename when creating a new spin-up. The case filenames retain the historical t100 label. Free Y and theta settings are in the primary body's structure table, with prescribed translation and rotation stationary. These scripts use the historical output paths.
+
+Run `python studies/furi/rerun_aero_t165.py` to analyze existing coefficient histories with a four-segment Hann spectrum from t=165. Results go to `output/studies/furi/analysis_t165_hann4/`.
