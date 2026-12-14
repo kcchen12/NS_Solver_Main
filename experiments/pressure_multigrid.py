@@ -184,7 +184,7 @@ def iterative_factory(method, warm, library=None, threads=1, rtol=1e-12):
 def make_experiment_solver(nx, ny, case, method, warm, flow_threads, pressure_threads,
                            library, *, compact=False):
     import src.solver.projection as flow
-    from benchmark_openmp import make_solver
+    from benchmarks.openmp import make_solver
 
     flow_backend = "full" if flow_threads > 0 else "numpy"
     if method in ("scipy", "pardiso"):
@@ -197,7 +197,7 @@ def make_experiment_solver(nx, ny, case, method, warm, flow_threads, pressure_th
 
 def worker(spec):
     import numpy as np
-    from benchmark_openmp import peak_memory_mib
+    from benchmarks.openmp import peak_memory_mib
 
     phases = spec.copy()
     steps, warmup = phases.pop("steps"), phases.pop("warmup")
@@ -285,14 +285,14 @@ def main():
     parser.add_argument("--steps", type=int, default=12)
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--repeats", type=int, default=3)
-    parser.add_argument("--outdir", type=Path, default=Path("output/multigrid"))
+    parser.add_argument("--outdir", type=Path, default=Path("output/experiments/multigrid"))
     parser.add_argument("--worker", help=argparse.SUPPRESS)
     args = parser.parse_args()
     configure_thread_environment(pardiso=True)
     if args.worker is not None:
         worker(json.loads(args.worker))
     else:
-        from benchmark_openmp import parse_grid
+        from benchmarks.openmp import parse_grid
         args.grids = [parse_grid(grid) for grid in args.grids]
         if "amgcl" in args.methods and not args.amgcl_library:
             parser.error("--amgcl-library is required for the amgcl experiment")

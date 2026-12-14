@@ -31,6 +31,7 @@ def run_case(case, check_only=False):
         "--outdir", str(work / "output"),
     ]
     args = main.parse_args()
+    args.results_dir = main.RESULTS_DIR
     if check_only:
         assert (args.nx, args.ny) == (256, 512)
         print(f"{case.name}: {args.nx}x{args.ny}, "
@@ -39,8 +40,7 @@ def run_case(case, check_only=False):
     if any((work / "output").glob("snap_*.npz")):
         raise RuntimeError(f"Snapshots already exist in {work / 'output'}. "
                            "Move that run folder before starting a fresh run.")
-    grid, loaded = main.get_runtime_grid(args)
-    main.run(args, grid=grid, grid_loaded_from_file=loaded)
+    main.execute(args)
 
 
 def launch(case, check_only):

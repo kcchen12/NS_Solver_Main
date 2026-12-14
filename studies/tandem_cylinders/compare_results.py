@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import json
 from pathlib import Path
 import sys
 
@@ -14,7 +15,7 @@ SOURCE = Path(__file__).resolve().parent
 SUITE = SOURCE.parents[1] / "results/tandem_cylinders"
 sys.path.insert(0, str(SUITE.parents[1]))
 sys.path.insert(0, str(SOURCE))
-from src.config import ConfigParser
+from src.configuration.legacy import ConfigParser
 from case_paths import case_output_dir, case_results_dir, spacing_cases
 
 
@@ -45,9 +46,10 @@ def normalized_means(run, single_mean, start, end):
 
 def load_run(config_folder, run_folder):
     """Require a complete motion history and matching saved domain/grid metadata."""
-    config = ConfigParser(str(config_folder / "config.txt"))
-    output = run_folder / "simulation"
-    results = case_results_dir(run_folder.parents[1], run_folder.name)
+    managed = (run_folder / "input.toml").is_file()
+    config = ConfigParser(str(run_folder / "input.toml" if managed else config_folder / "config.txt"))
+    output = run_folder if managed else run_folder / "simulation"
+    results = run_folder if managed else case_results_dir(run_folder.parents[1], run_folder.name)
     snapshots = sorted(output.glob("snap_*.npz"))
     if not snapshots:
         raise ValueError(f"{run_folder.name}: no snapshots; finish its simulation first")
@@ -81,7 +83,7 @@ def load_run(config_folder, run_folder):
     # Also checks finite power values and monotonic time before using the data.
     window(t, total, float(t[0]), float(t[-1]))
     return dict(t=t, upstream=front, downstream=rear, total=total,
-                target=target, results_dir=results)
+                target=target, results_dir=results / "reports" if managed else results)
 
 
 def compare_domains(reference, extended, start, end, destination, *, coeff_t_min=None):
@@ -134,8 +136,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--t-min", type=float,
                         help="Override the shared start time from the power post config")
+    parser.add_argument("--study", type=Path, help="Directory produced by studies/spacing.toml")
+    parser.add_argument("--outdir", type=Path, help="Destination for the comparison reports")
     args = parser.parse_args()
     post_config = SUITE / "configs" / "post_config.txt"
+    folders = {}
+    if args.study:
+        manifest = json.loads((args.study / "manifest.json").read_text(encoding="utf8"))
+        for run in manifest["runs"]:
+            name = run["case"].split("/")[-1]
+            if run["status"] == "complete":
+                if name in folders:
+                    parser.error(f"multiple runs for {name}, expected a single spacing campaign")
+                folders[name] = args.study / run["id"]
+        if "spacing_20D" not in folders:
+            parser.error("need a completed spacing_20D case")
+        post_config = folders["spacing_20D"] / "input.toml"
     start = args.t_min
     if start is None:
         start = (ConfigParser(str(post_config)).get("auto_harvested_power_t_min", 0.0, float)
@@ -143,7 +159,8 @@ def main():
     if not np.isfinite(start):
         parser.error("harvested-power start time must be finite")
     def load_case(name):
-        return load_run(SUITE / "configs" / name, case_output_dir(SUITE, name))
+        work = folders[name] if args.study else case_output_dir(SUITE, name)
+        return load_run(SUITE / "configs" / name, work)
 
     single = load_case("single_cylinder_outlet_50")
     extended = load_case("tandem_spacing_20D_outlet_100")
@@ -153,12 +170,14 @@ def main():
         raise ValueError(f"Need a shared motion history after t={start:g}; runs end at t={end:g}")
     baseline = mean_over(single["t"], single["total"], start, end)
     normalized_means(reference, baseline, start, end)
-    destination = SUITE / "comparisons"
+    destination = args.outdir or (args.study or SUITE) / "comparisons"
     destination.mkdir(parents=True, exist_ok=True)
     compare_domains(reference, extended, start, end, destination,
                     coeff_t_min=0.0 if args.t_min is None else args.t_min)
     rows = []
-    for case in spacing_cases(SUITE):
+    cases = (sorted(Path(name) for name in folders if name.startswith("spacing_"))
+             if args.study else spacing_cases(SUITE))
+    for case in cases:
         try:
             run = load_case(case.name)
             ratios = normalized_means(run, baseline, start, end)

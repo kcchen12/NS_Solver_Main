@@ -2,8 +2,12 @@
 : "${SLURM_JOB_ID:?submit with sbatch}"
 : "${SLURM_CPUS_PER_TASK:?request CPUs with sbatch --cpus-per-task}"
 
+if [[ -n ${NS_COMPILER_MODULE:-} ]]; then
+    module load "$NS_COMPILER_MODULE"
+fi
+
 python_cmd=${NS_PYTHON:-python}
-run_root=${NS_RUN_ROOT:-"$PWD/output/sol-openmp-$SLURM_JOB_ID"}
+run_root=${NS_RUN_ROOT:-"$PWD/output/${job_kind}/sol-openmp-$SLURM_JOB_ID"}
 mkdir -p "$run_root"
 run_root=$(cd "$run_root" && pwd)
 
@@ -19,7 +23,7 @@ export PYTHONUNBUFFERED=1
 
 if [[ ${NS_BUILD_OPENMP:-1} == 1 ]]; then
     export NS_OPENMP_LIBRARY="$run_root/_openmp_native.so"
-    "$python_cmd" build_openmp.py --output "$NS_OPENMP_LIBRARY"
+    "$python_cmd" -m tools.build_openmp --output "$NS_OPENMP_LIBRARY"
 else
     export NS_OPENMP_LIBRARY=${NS_OPENMP_LIBRARY:-"$PWD/src/_openmp_native.so"}
     if [[ ! -f "$NS_OPENMP_LIBRARY" ]]; then

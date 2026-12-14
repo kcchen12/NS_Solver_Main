@@ -12,12 +12,12 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from analyze_aerodynamics import (
+from analysis.single.aerodynamics import (
     _coefficient_window_stats,
     _compute_fourier_power_spectrum,
     plot_shedding_spectrum,
 )
-from view_snapshot_viewer import plot_coeff_history
+from analysis.visualization.viewer import plot_coeff_history
 
 
 def main():

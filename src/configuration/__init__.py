@@ -153,6 +153,9 @@ def read_inputs(argv, root):
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--config")
     selection.add_argument("--case")
+    parser.add_argument("--outdir")
+    parser.add_argument("--results-dir")
+    parser.add_argument("--restart-interpolation-outdir")
     parser.add_argument("--experiment-config")
     parser.add_argument("--post-config")
     parser.add_argument("--study-config", action="append", default=[])
@@ -172,8 +175,14 @@ def read_inputs(argv, root):
     if args.experiment_config or args.post_config:
         raise ValueError("put experiment and post settings in the TOML case or a study override")
     data = read_toml(root / "configs/defaults.toml")
-    for path in [args.config, *args.study_config]:
-        data = merge(data, read_toml(path))
+    data = merge(data, read_toml(args.config))
+    for path in args.study_config:
+        override = read_toml(path)
+        data = merge(data, override)
+        args.outdir = args.outdir or override.get("output", {}).get("outdir")
+        args.results_dir = args.results_dir or override.get("output", {}).get("results_dir")
+        args.restart_interpolation_outdir = (args.restart_interpolation_outdir or
+                                             override.get("post", {}).get("restart_interpolation_outdir"))
     values = flatten(data)
     args.experiment_config = args.post_config = args.config
     return args, *(parser_for(values[scope], args.config) for scope in ("run", "experiment", "post"))
@@ -215,7 +224,9 @@ def write_toml(path, document, *, exclusive=False):
 
 
 def save_resolved(args):
-    values = vars(args)
+    # Truncated face coordinates are arrays, which need TOML array syntax.
+    values = {key: value.tolist() if hasattr(value, "tolist") else value
+              for key, value in vars(args).items()}
     directory = Path(args.outdir)
     directory.mkdir(parents=True, exist_ok=True)
     flow_threads = requested_threads(args.threads) if args.backend == "openmp" else 1
@@ -230,11 +241,14 @@ def save_resolved(args):
                      "unset": sorted(k for k, v in values.items() if v is None)},
         "resolved": {k: v for k, v in values.items() if v is not None},
     }
+    path = directory / "resolved_config.toml"
     try:
-        write_toml(directory / "resolved_config.toml", snapshot, exclusive=True)
+        write_toml(path, snapshot, exclusive=True)
     except FileExistsError:
         # A restart in an existing output directory retains both configurations.
         with NamedTemporaryFile(dir=directory, prefix="resolved_config_", suffix=".toml",
                                 delete=False) as handle:
             path = handle.name
         write_toml(path, snapshot)
+
+    return Path(path)

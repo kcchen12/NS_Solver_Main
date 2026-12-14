@@ -10,7 +10,8 @@
 
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repository root}"
-source scripts/sol_openmp_env.sh
+job_kind=benchmarks
+source hpc/sol_openmp_env.sh
 
 counts=()
 for threads in 1 2 4 8 16 32 64 100; do
@@ -21,9 +22,9 @@ done
 if [[ ${1:-} == --pressure-benchmark ]]; then
     shift
     flow_threads=$((SLURM_CPUS_PER_TASK < 4 ? SLURM_CPUS_PER_TASK : 4))
-    "${single_task[@]}" "$python_cmd" benchmark_pressure.py --threads "${counts[@]}" \
+    "${single_task[@]}" "$python_cmd" -m benchmarks.pressure --threads "${counts[@]}" \
         --flow-threads "$flow_threads" --outdir "$run_root/pressure-benchmark" "$@"
     exit
 fi
-"${single_task[@]}" "$python_cmd" benchmark_openmp.py --threads "${counts[@]}" \
+"${single_task[@]}" "$python_cmd" -m benchmarks.openmp --threads "${counts[@]}" \
     --outdir "$run_root/benchmark" "$@"

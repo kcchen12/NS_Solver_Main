@@ -10,7 +10,7 @@ from src.backends.threading_config import configure_thread_environment
 configure_thread_environment(pardiso=True)
 
 import numpy as np
-from analyze_aerodynamics import _compute_coefficients, _compute_fourier_power_spectrum
+from analysis.single.aerodynamics import _compute_coefficients, _compute_fourier_power_spectrum
 from src.solver.boundary import BoundaryConfig
 from src.solver.grid import CartesianGrid
 from src.solver.poisson import PoissonSolver

@@ -121,3 +121,19 @@ Built the OpenMP DLL with local GCC. With the fresh DLL and installed oneMKL,
 152 targeted tests passed and the two long wake tests were deferred. An isolated
 24x16 simulation reached t=0.01 with MPI, HDF5, OpenMP and PARDISO imports
 disabled.
+
+## Phase 5 complete
+
+Moved single-run analysis, plotting, benchmark workers, launch scripts and
+development tools into their workflow directories. Legacy Python entry points
+delegate to the new modules. Promoted the ignored iterative-pressure pilot
+into experiments. CLI runs retain resolved TOML, logs, JSON metadata, grids,
+snapshots and relevant motion histories. Named cases use timestamped run
+folders. Both historical split output and manifest-driven power analysis work.
+
+136 tests passed with one missing import in coefficient plotting. Replaced
+that call with pathlib and passed 63 focused checks including the failing case,
+study power, resumption, and three mocked Slurm launches. Ran strong and weak
+scaling at 1 and 2 threads and SciPy/PARDISO benchmarks on small grids. A named
+tandem CLI case reached t=0.05 using 2 flow threads and 1 pressure thread.
+All HPC testing was local.

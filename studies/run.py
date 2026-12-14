@@ -38,6 +38,8 @@ def expand(path):
     cases = settings.get("cases")
     if not isinstance(cases, list) or not cases or not all(isinstance(c, str) for c in cases):
         raise ValueError("cases must be a nonempty list of case IDs")
+    if not isinstance(settings.get("override", {}), dict):
+        raise ValueError("override must be a table")
     sweep = settings.get("sweep", {})
     if not isinstance(sweep, dict) or any(not isinstance(v, list) or not v for v in sweep.values()):
         raise ValueError('use quoted keys and nonempty arrays in [sweep]')
@@ -95,7 +97,8 @@ def run_plans(path, directory, resume):
         if not resume:
             raise ValueError("study exists, use --resume or a new output directory")
         manifest = json.loads(manifest_path.read_text(encoding="utf8"))
-        if [run["sha256"] for run in manifest["runs"]] != [info["sha256"] for info, _ in plans]:
+        if [(run["id"], run["sha256"]) for run in manifest["runs"]] != [
+                (info["id"], info["sha256"]) for info, _ in plans]:
             raise ValueError("study inputs changed, use a new output directory")
     else:
         if any(p.name != ".study.lock" for p in directory.iterdir()):
@@ -115,7 +118,22 @@ def run_plans(path, directory, resume):
                    "--outdir", str(work), "--results-dir", str(work / "reports"),
                    "--restart-interpolation-outdir", str(work / "restart")]
         if resume and any(work.glob("snap_*.npz")):
-            command.extend(["--resume-from", "", "--resume-latest", "true"])
+            from src.solver.checkpoints import _latest_snapshot_path
+            import numpy as np
+
+            checkpoint = _latest_snapshot_path(work)
+            if checkpoint:
+                with np.load(checkpoint, allow_pickle=False) as fields:
+                    time = float(fields["t"])
+                # The child may have finished just before the launcher was interrupted.
+                if time >= document["time"]["t_end"] - 1e-12 and any(
+                    json.loads(path.read_text(encoding="utf8"))["status"] == "complete"
+                    for path in work.glob("run*.json")
+                ):
+                    run["status"] = "complete"
+                    save_manifest(manifest_path, manifest)
+                    continue
+                command.extend(["--resume-from", checkpoint, "--resume-latest", "false"])
         attempt = {"command": command, "started": datetime.now(timezone.utc).isoformat()}
         run["attempts"].append(attempt)
         run["status"] = "running"

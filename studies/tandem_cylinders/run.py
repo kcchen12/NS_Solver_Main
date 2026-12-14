@@ -49,7 +49,7 @@ def check_spacing(case, args):
 
 def check_outlet_case(case, args, driver):
     import numpy as np
-    from src.grid import CartesianGrid, build_nonuniform_grid_metadata, stretched_faces_center_uniform
+    from src.solver.grid import CartesianGrid, build_nonuniform_grid_metadata, stretched_faces_center_uniform
 
     grid = CartesianGrid.from_metadata(build_nonuniform_grid_metadata(
         nx=args.nx, ny=args.ny, lx=args.lx, ly=args.ly,
@@ -97,6 +97,7 @@ def run_case(case, check_only, overwrite):
                 "--post-config", str(SUITE / "configs" / "post_config.txt"),
                 "--outdir", str(work / "simulation")]
     args = main.parse_args()
+    args.results_dir = main.RESULTS_DIR
     if check_only:
         if case.name.startswith("spacing_"):
             check_spacing(case.name, args)
@@ -106,8 +107,7 @@ def run_case(case, check_only, overwrite):
     if overwrite:
         clear_run_outputs(work)
     if prepare_restart(main, args):
-        grid, loaded = main.get_runtime_grid(args)
-        main.run(args, grid=grid, grid_loaded_from_file=loaded)
+        main.execute(args)
 
 
 def launch(case, check_only, overwrite):

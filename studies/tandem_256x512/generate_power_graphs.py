@@ -11,7 +11,7 @@ import numpy as np
 
 CAMPAIGN = Path(__file__).resolve().parents[2] / "cases/tandem_spacing_256x512"
 sys.path.insert(0, str(CAMPAIGN.parents[1]))
-from src.config import ConfigParser
+from src.configuration.legacy import ConfigParser
 
 
 def draw(ax, t, primary, downstream, total, spacing):
@@ -31,8 +31,8 @@ def draw(ax, t, primary, downstream, total, spacing):
 
 
 def main():
-    summary_dir = CAMPAIGN / "power_graphs"
-    summary_dir.mkdir(exist_ok=True)
+    summary_dir = CAMPAIGN.parents[1] / "output/studies/tandem_256x512/power_graphs"
+    summary_dir.mkdir(parents=True, exist_ok=True)
     overview, axes = plt.subplots(2, 2, figsize=(14, 9), constrained_layout=True)
     summary = []
     for ax, spacing in zip(axes.flat, ("2D", "3D", "5D", "7D")):

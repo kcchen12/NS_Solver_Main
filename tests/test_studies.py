@@ -3,6 +3,7 @@ import sys
 
 import pytest
 
+from analysis.studies.power import reports
 from main import parse_args
 from studies.run import ROOT, execute, expand, study_lock
 from src.configuration import tomllib
@@ -36,7 +37,12 @@ def test_execution_and_resume(tmp_path):
         work = tmp_path / run["id"]
         assert run["status"] == "complete"
         assert any(work.glob("snap_*.npz"))
+        assert json.loads((work / "run.json").read_text())["status"] == "complete"
+        assert (work / "run.log").stat().st_size > 0
         assert tomllib.loads((work / "resolved_config.toml").read_text())["resolved"]["re"] == run["parameters"]["fluid.re"]
+    results = list(reports(tmp_path))
+    assert len(results) == 2
+    assert all("Total mean power" in "\n".join(lines) for _, lines in results)
     assert execute(study, tmp_path, resume=True) == first
     with study_lock(tmp_path / ".study.lock"), pytest.raises(OSError):
         execute(study, tmp_path, resume=True)

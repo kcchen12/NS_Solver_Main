@@ -10,7 +10,8 @@
 
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repository root}"
-source scripts/sol_openmp_env.sh
+job_kind=runs
+source hpc/sol_openmp_env.sh
 
 "${single_task[@]}" "$python_cmd" main.py --backend openmp --outdir "$run_root/snapshots" \
     --results-dir "$run_root/results" "$@"

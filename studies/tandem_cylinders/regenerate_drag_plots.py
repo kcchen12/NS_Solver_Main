@@ -13,8 +13,8 @@ SOURCE = Path(__file__).resolve().parent
 SUITE = SOURCE.parents[1] / "results/tandem_cylinders"
 REPO = SUITE.parents[1]
 sys.path.insert(0, str(REPO))
-from analyze_aerodynamics import plot_drag_decomposition
-from view_snapshot_viewer import plot_coeff_history
+from analysis.single.aerodynamics import plot_drag_decomposition
+from analysis.visualization.viewer import plot_coeff_history
 from case_paths import case_results_dir
 
 

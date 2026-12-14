@@ -12,7 +12,7 @@ import numpy as np
 SOURCE = Path(__file__).resolve().parent
 SUITE = SOURCE.parents[1] / "results/tandem_cylinders"
 sys.path.insert(0, str(SUITE.parents[1]))
-from src.config import ConfigParser
+from src.configuration.legacy import ConfigParser
 from compare_results import load_run, mean_over, window
 from case_paths import case_output_dir, case_results_dir, spacing_cases
 
