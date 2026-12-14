@@ -95,3 +95,15 @@ The backup stash and unrelated local text file remain.
 97 targeted tests passed. Extending the resume test exposed a one-step
 fixture with no earlier checkpoint. After lengthening that smoke example to
 t=0.25, all 3 study tests passed including checkpoint resumption and locking.
+
+## Phase 3 complete
+
+Shape and Pose describe geometry on the two face grids. FaceMasks dispatches
+existing kernels, retaining OpenMP overrides. Prescribed motion, structural
+response and driver body setup live under src/geometry. The existing generic
+symmetric profile, polygon and other shapes retain their formulas. The nominal
+diameter remains the reference length. Force and moment integration, ordering
+and restart state stay with IBM.
+
+IBM, translation, tandem, solver and OpenMP checks passed 113 tests with
+one opt-in long wake test deferred to Phase 6.
