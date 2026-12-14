@@ -77,6 +77,7 @@ from src.io_utils import (
     save_grid_metadata_dict,
     load_prepared_grid,
     load_grid_metadata_dict,
+    split_run_results_dir,
 )
 from src.parallel import ParallelDecomposition
 from src.config import ConfigParser
@@ -471,6 +472,7 @@ def parse_args(inputs=None):
                    help="enable only the OpenMP flow kernels, or also moving-body IBM kernels")
     p.add_argument("--config", type=str, default=args_pre.config,
                    help="Path to configuration file")
+    p.add_argument("--case", default=argparse.SUPPRESS, help="Case ID under cases/ or reference")
     p.add_argument("--study-config", action="append", default=[], help="TOML override, applied in order")
     p.add_argument("--experiment-config", type=str, default=args_pre.experiment_config,
                    help="Path to experimental cylinder configuration file")
@@ -1209,6 +1211,7 @@ def parse_args(inputs=None):
                    ),
                    help="Minimum time used for auto-generated drag/lift statistics")
     args = p.parse_args()
+    vars(args).pop("case", None)
 
     if args.auto_shedding_spectrum_window not in ("none", "hann", "hanning"):
         p.error("auto_shedding_spectrum_window must be none, hann, or hanning")
@@ -1267,7 +1270,7 @@ def parse_args(inputs=None):
 
 def _grid_metadata_path(args) -> str:
     name = "uniform_grid.npz" if args.grid_type == "uniform" else "nonuniform_grid.npz"
-    return os.path.join(args.outdir, name)
+    return os.path.join(split_run_results_dir(args.outdir) or args.outdir, name)
 
 
 def _expected_nonuniform_band(args) -> tuple[float, float, float, float]:
@@ -1924,7 +1927,9 @@ def _monitor_y_velocity_squared(args, solver, is_root, tandem=False, *, resume=F
         return
 
     basename = "tandem_y_velocity_squared" if tandem else "y_velocity_squared"
-    path = os.path.join(args.outdir, basename + ".csv")
+    directory = split_run_results_dir(args.outdir) or args.outdir
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, basename + ".csv")
     header = (["t", "primary_velocity_y", "primary_velocity_y_squared",
                "downstream_velocity_y", "downstream_velocity_y_squared",
                "total_velocity_y_squared"] if tandem else
@@ -1971,7 +1976,7 @@ def _monitor_y_velocity_squared(args, solver, is_root, tandem=False, *, resume=F
            title="Y velocity squared (mechanical power proxy)")
     ax.grid(True, alpha=0.25)
     fig.tight_layout()
-    plot_path = os.path.join(args.outdir, basename + ".png")
+    plot_path = os.path.join(directory, basename + ".png")
     fig.savefig(plot_path, dpi=150)
     plt.close(fig)
     print(f"  Y velocity squared saved to {path} and {plot_path}")
@@ -2741,6 +2746,7 @@ def _plot_auto_coeff_history(aero_series_path, settled_t_min, save_name="coeff_h
         save_name=save_name,
         coeff_t_min=0.0,
         settled_coeff_t_min=settled_t_min,
+        results_dir=os.path.dirname(aero_series_path) or ".",
     )
 
 
@@ -2943,7 +2949,8 @@ def _run_auto_outputs(grid, args):
 
     if args.auto_generate_ibm_forcing:
         try:
-            plot_ibm_forcing(latest_snapshot, save_name=plot_file("ibm_forcing.png"))
+            plot_ibm_forcing(latest_snapshot, save_name=plot_file("ibm_forcing.png"),
+                             results_dir=results_dir)
         except Exception as exc:
             print(f"  Warning: automatic IBM-forcing plot failed: {exc}")
 
@@ -2958,6 +2965,7 @@ def _run_auto_outputs(grid, args):
                 config_path=args.config,
                 cylinder_center=(cx, cy),
                 cylinder_radius=r,
+                results_dir=results_dir,
             )
         except Exception as exc:
             print(
@@ -2973,6 +2981,7 @@ def _run_auto_outputs(grid, args):
                 verbose=bool(args.verbose),
                 config_path=args.config,
                 draw_cylinder_overlay=bool(args.draw_cylinder_overlay),
+                results_dir=results_dir,
             )
         except Exception as exc:
             print(f"  Warning: automatic vorticity video failed: {exc}")
@@ -3017,6 +3026,9 @@ def _run_auto_outputs(grid, args):
 
 if __name__ == "__main__":
     args = parse_args(_inputs)
+    results_dir = split_run_results_dir(args.outdir)
+    if results_dir is not None:
+        RESULTS_DIR = str(results_dir)
     runtime_grid, loaded_from_file = get_runtime_grid(args)
     save_resolved(args)
     run(args, grid=runtime_grid, grid_loaded_from_file=loaded_from_file)

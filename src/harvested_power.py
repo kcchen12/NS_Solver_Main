@@ -4,6 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
+from src.io_utils import snapshot_support_dirs
+
 
 REPORT_HEADING = "HARVESTED MECHANICAL POWER AND ENERGY"
 
@@ -24,12 +26,13 @@ def harvested_power_report_lines(indir, pattern="snap_*.npz", *, t_min=None):
             raise ValueError("free-Y damper motion was not enabled")
         if not np.isfinite(damping) or damping < 0:
             raise ValueError("invalid Y damping coefficient")
-        monitor = folder / ("tandem_y_velocity_squared.csv" if tandem
-                            else "y_velocity_squared.csv")
+        name = "tandem_y_velocity_squared.csv" if tandem else "y_velocity_squared.csv"
+        monitor = next((path for directory in snapshot_support_dirs(folder)
+                        if (path := directory / name).is_file()), None)
         labels = ["Upstream" if tandem else "Primary"]
         if tandem:
             labels.append("Downstream")
-        if monitor.exists():
+        if monitor is not None:
             data = np.atleast_1d(np.genfromtxt(monitor, delimiter=",", names=True))
             t = data["t"]
             columns = (["primary_velocity_y_squared", "downstream_velocity_y_squared"]

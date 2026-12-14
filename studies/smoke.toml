@@ -1,0 +1,25 @@
+cases = ["reference"]
+
+[override.grid]
+nx = 48
+ny = 40
+uniform_grid = true
+
+[override.time]
+t_end = 0.25
+
+[override.output]
+save_dt = 0.01
+verbose = false
+
+[override.post]
+plot = false
+auto_generate_vorticity_video = false
+auto_generate_coeff_history = false
+auto_generate_aero_report = false
+auto_generate_shedding_spectrum = false
+auto_generate_drag_decomposition = false
+auto_generate_drag_decomposition_plot = false
+
+[sweep]
+"fluid.re" = [90.0, 100.0]

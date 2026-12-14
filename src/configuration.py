@@ -134,13 +134,31 @@ def parser_for(values, path):
     return ConfigParser(path, values=values)
 
 
+def case_path(root, name):
+    """Resolve a repository case ID without accepting arbitrary file paths."""
+    if name == "reference":
+        return root / "configs/reference.toml"
+    parts = name.split("/")
+    if not all(part and part.replace("_", "").replace("-", "").isalnum()
+               for part in parts):
+        raise ValueError(f"invalid case ID: {name!r}")
+    path = (root / "cases").joinpath(*parts).with_suffix(".toml")
+    if not path.is_file():
+        raise ValueError(f"unknown case: {name!r} (see cases/)")
+    return path
+
+
 def read_inputs(argv, root):
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument("--config")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--config")
+    selection.add_argument("--case")
     parser.add_argument("--experiment-config")
     parser.add_argument("--post-config")
     parser.add_argument("--study-config", action="append", default=[])
     args, _ = parser.parse_known_args(argv)
+    if args.case is not None:
+        args.config = str(case_path(root, args.case))
     if args.config is None:
         # Explicit legacy sidecars retain the historical root TXT defaults.
         args.config = str(root / ("config.txt" if args.experiment_config or args.post_config

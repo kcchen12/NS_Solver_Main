@@ -25,6 +25,7 @@ from src.io_utils import (
     load_grid_metadata_dict,
     load_prepared_grid,
     load_snapshot,
+    prepared_grid_paths,
     save_grid_metadata,
     save_grid_metadata_dict,
     save_snapshot,
@@ -45,19 +46,17 @@ class InterpolatedRestart:
 
 def _grid_path_for_directory(directory: str) -> str | None:
     """Return a prepared-grid metadata path from a snapshot directory."""
-    for name in ("nonuniform_grid.npz", "uniform_grid.npz"):
-        path = os.path.join(directory, name)
+    for path in prepared_grid_paths(directory):
         if os.path.isfile(path):
-            return path
+            return str(path)
     return None
 
 
 def infer_snapshot_grid(snapshot_path: str, meta: dict) -> CartesianGrid:
     """Infer the source grid for a snapshot.
 
-    A prepared grid file next to the snapshot is preferred so nonuniform
-    coordinates are preserved.  If none exists, uniform-grid metadata stored in
-    the snapshot is used.
+    A prepared grid file preserves nonuniform coordinates. If none exists,
+    uniform-grid metadata stored in the snapshot is used.
     """
     grid_path = _grid_path_for_directory(os.path.dirname(os.path.abspath(snapshot_path)))
     if grid_path is not None:

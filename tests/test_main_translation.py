@@ -67,6 +67,7 @@ def test_auto_coeff_history_uses_full_history_for_primary_plot(monkeypatch):
                 "save_name": "coeff_history.png",
                 "coeff_t_min": 0.0,
                 "settled_coeff_t_min": 100.0,
+                "results_dir": "results",
             },
         )
     ]

@@ -24,6 +24,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from src.config import ConfigParser
+from src.io_utils import prepared_grid_paths
 
 
 DEFAULT_RESULTS_DIR = "results"
@@ -886,13 +887,7 @@ def _load_grid_faces_for_snapshot(
     ny: int,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Load physical grid faces from prepared-grid metadata when available."""
-    indir = os.path.dirname(os.path.abspath(snapshot_path))
-    candidates = [
-        os.path.join(indir, "nonuniform_grid.npz"),
-        os.path.join(indir, "uniform_grid.npz"),
-    ]
-
-    for grid_path in candidates:
+    for grid_path in prepared_grid_paths(os.path.dirname(snapshot_path)):
         if not os.path.exists(grid_path):
             continue
         try:
@@ -1226,6 +1221,7 @@ def save_pressure_coefficient_report(
     cylinder_center: Optional[Tuple[float, float]] = None,
     cylinder_radius: Optional[float] = None,
     n_samples: int = 720,
+    results_dir: str = DEFAULT_RESULTS_DIR,
 ) -> None:
     """Save C_p(theta) from one snapshot as CSV and PNG."""
     plt.switch_backend("Agg")
@@ -1267,9 +1263,9 @@ def save_pressure_coefficient_report(
     theta_rad = force_plan.theta
     theta_deg = np.rad2deg(theta_rad)
 
-    os.makedirs(DEFAULT_RESULTS_DIR, exist_ok=True)
-    csv_path = os.path.join(DEFAULT_RESULTS_DIR, save_csv)
-    plot_path = os.path.join(DEFAULT_RESULTS_DIR, save_plot)
+    os.makedirs(results_dir, exist_ok=True)
+    csv_path = os.path.join(results_dir, save_csv)
+    plot_path = os.path.join(results_dir, save_plot)
 
     out = np.column_stack((theta_deg, theta_rad, pressure_samples, c_p))
     header = "theta_deg,theta_rad,pressure_surface,c_p_zero_mean_surface"

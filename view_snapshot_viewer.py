@@ -34,6 +34,7 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 from matplotlib.patches import Circle
 
 from src.config import ConfigParser
+from src.io_utils import prepared_grid_paths
 
 
 DEFAULT_RESULTS_DIR = "results"
@@ -348,6 +349,7 @@ def plot_coeff_history(
     coeff_t_min: Optional[float] = None,
     settled_coeff_t_min: Optional[float] = None,
     drop_final_sample: bool = False,
+    results_dir: str = DEFAULT_RESULTS_DIR,
 ) -> None:
     """Plot drag and lift coefficients as functions of time."""
     t, c_d, c_l = load_coeff_series(csv_path)
@@ -377,8 +379,7 @@ def plot_coeff_history(
     fig.tight_layout()
 
     if save_name:
-        results_dir = ensure_results_dir()
-        save_path = os.path.join(results_dir, save_name)
+        save_path = _result_path(save_name, results_dir=results_dir)
         fig.savefig(save_path, dpi=150, bbox_inches="tight")
         print(f"Saved figure: {save_path}")
     else:
@@ -417,7 +418,7 @@ def plot_coeff_history(
 
     if save_name:
         osc_name = _derive_oscillation_save_name(save_name)
-        osc_path = _result_path(osc_name)
+        osc_path = _result_path(osc_name, results_dir=results_dir)
         fig2.savefig(osc_path, dpi=150, bbox_inches="tight")
         print(f"Saved figure: {osc_path}")
     else:
@@ -699,13 +700,7 @@ def _load_grid_faces_for_snapshot(
     ny: int,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Load physical grid faces from prepared-grid metadata when available."""
-    indir = os.path.dirname(os.path.abspath(file_path))
-    candidates = [
-        os.path.join(indir, "nonuniform_grid.npz"),
-        os.path.join(indir, "uniform_grid.npz"),
-    ]
-
-    for grid_path in candidates:
+    for grid_path in prepared_grid_paths(os.path.dirname(file_path)):
         if not os.path.exists(grid_path):
             continue
         try:
@@ -727,6 +722,7 @@ def plot_ibm_forcing(
     save_name: Optional[str] = None,
     x_scale: float = 1.0,
     y_scale: float = 1.0,
+    results_dir: str = DEFAULT_RESULTS_DIR,
 ) -> None:
     """Plot IBM forcing x/y components and magnitude from a snapshot."""
     if not os.path.exists(file_path):
@@ -794,7 +790,7 @@ def plot_ibm_forcing(
     fig.tight_layout()
 
     if save_name:
-        save_path = _result_path(save_name)
+        save_path = _result_path(save_name, results_dir=results_dir)
         fig.savefig(save_path, dpi=160, bbox_inches="tight")
         print(f"Saved figure: {save_path}")
     else:

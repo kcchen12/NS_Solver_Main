@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 
-CAMPAIGN = Path(__file__).resolve().parent
+CAMPAIGN = Path(__file__).resolve().parents[2] / "cases/tandem_spacing_256x512"
 REPO = CAMPAIGN.parents[1]
 
 

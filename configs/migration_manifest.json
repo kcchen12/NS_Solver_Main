@@ -9,7 +9,7 @@
     "resolved_sha256": "70131b4116d11a8253746ed1e28ae15980cd0c0be792da2ecbe61f291fe839c0"
   },
   {
-    "toml": "configs/migrated/documentation_example.toml",
+    "toml": "cases/examples/documentation_example.toml",
     "sources": [
       "docs/examples/config_example.txt",
       "docs/examples/experimental_config_example.txt",
@@ -18,7 +18,7 @@
     "resolved_sha256": "0d1a2a8935bb31f9dbd34825b8eb98f412b5c32a70d7c8c2b1a55b90c59625a1"
   },
   {
-    "toml": "configs/migrated/furi/config_00_stationary_spinup_t0_t100.toml",
+    "toml": "cases/furi/config_00_stationary_spinup_t0_t100.toml",
     "sources": [
       "results/cases_for_furi/config_00_stationary_spinup_t0_t100.txt",
       "results/cases_for_furi/experimental_config_fixed_body.txt",
@@ -27,7 +27,7 @@
     "resolved_sha256": "37795a3d1a2b951e9d339c62924eca5feae811db243e58c704ce473c278d85bd"
   },
   {
-    "toml": "configs/migrated/furi/config_01_stationary_from_t100_t225.toml",
+    "toml": "cases/furi/config_01_stationary_from_t100_t225.toml",
     "sources": [
       "results/cases_for_furi/config_01_stationary_from_t100_t225.txt",
       "results/cases_for_furi/experimental_config_fixed_body.txt",
@@ -36,7 +36,7 @@
     "resolved_sha256": "b8b731bbc1932bba6d05536395e6238d5574dc26da49ccce82cddea42efdfc40"
   },
   {
-    "toml": "configs/migrated/furi/config_02_y_oscillation_from_t100_t225.toml",
+    "toml": "cases/furi/config_02_y_oscillation_from_t100_t225.toml",
     "sources": [
       "results/cases_for_furi/config_02_y_oscillation_from_t100_t225.txt",
       "results/cases_for_furi/experimental_config_y_dof.txt",
@@ -45,7 +45,7 @@
     "resolved_sha256": "5c3d952b34eb35f90ad2a16122fe6594fe89615e92eca70143fb1e0ce983b1bc"
   },
   {
-    "toml": "configs/migrated/furi/config_03_rotation_from_t100_t225.toml",
+    "toml": "cases/furi/config_03_rotation_from_t100_t225.toml",
     "sources": [
       "results/cases_for_furi/config_03_rotation_from_t100_t225.txt",
       "results/cases_for_furi/experimental_config_theta_dof.txt",
@@ -54,7 +54,7 @@
     "resolved_sha256": "e1c10923d24a4a89a62f0e82111911430cee1ec444b9c40ca223e57c60b88cd5"
   },
   {
-    "toml": "configs/migrated/tandem/single_cylinder_outlet_50.toml",
+    "toml": "cases/tandem/single_cylinder_outlet_50.toml",
     "sources": [
       "results/tandem_cylinders/configs/single_cylinder_outlet_50/config.txt",
       "results/tandem_cylinders/configs/single_cylinder_outlet_50/experimental_config.txt",
@@ -63,7 +63,7 @@
     "resolved_sha256": "bee3d60c0e6114541301f2c97a548bc61174e4efb6560c3173d3d8ce8a1aa77a"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_02D.toml",
+    "toml": "cases/tandem/spacing_02D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_02D/config.txt",
       "results/tandem_cylinders/configs/spacing_02D/experimental_config.txt",
@@ -72,7 +72,7 @@
     "resolved_sha256": "26a5c04e2245a5a05f89c79bb116ae82b0d18f81b1b38b6d04f98bc4b7c1044a"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_03D.toml",
+    "toml": "cases/tandem/spacing_03D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_03D/config.txt",
       "results/tandem_cylinders/configs/spacing_03D/experimental_config.txt",
@@ -81,7 +81,7 @@
     "resolved_sha256": "2b37de489f4ca9283da7690010891967fcb30292fe3c74fa4824e03210ea7409"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_05D.toml",
+    "toml": "cases/tandem/spacing_05D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_05D/config.txt",
       "results/tandem_cylinders/configs/spacing_05D/experimental_config.txt",
@@ -90,7 +90,7 @@
     "resolved_sha256": "14a65395029f6f9e4b579a564e0cd81e38c2bf80a35dec3f3aab675d820ebfb5"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_07D.toml",
+    "toml": "cases/tandem/spacing_07D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_07D/config.txt",
       "results/tandem_cylinders/configs/spacing_07D/experimental_config.txt",
@@ -99,7 +99,7 @@
     "resolved_sha256": "f2780b2caf49050aed573351326fe47eaa1cda9f544658cbc27ba9c7abc28af4"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_09D.toml",
+    "toml": "cases/tandem/spacing_09D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_09D/config.txt",
       "results/tandem_cylinders/configs/spacing_09D/experimental_config.txt",
@@ -108,7 +108,7 @@
     "resolved_sha256": "7ee028be74a6be2eb2e6c25817ede6d29ef9b70b11f93d2b60284123b8000a76"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_11D.toml",
+    "toml": "cases/tandem/spacing_11D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_11D/config.txt",
       "results/tandem_cylinders/configs/spacing_11D/experimental_config.txt",
@@ -117,7 +117,7 @@
     "resolved_sha256": "0eb8c1b406e0543134b33168c7d96f1e5ac3d68ad04c36d68b45386397b0ed7b"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_14D.toml",
+    "toml": "cases/tandem/spacing_14D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_14D/config.txt",
       "results/tandem_cylinders/configs/spacing_14D/experimental_config.txt",
@@ -126,7 +126,7 @@
     "resolved_sha256": "9aca6fadb76f6da44fdd870bb17e46eb3cd6d0ca53d378915147fca108229e50"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_17D.toml",
+    "toml": "cases/tandem/spacing_17D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_17D/config.txt",
       "results/tandem_cylinders/configs/spacing_17D/experimental_config.txt",
@@ -135,7 +135,7 @@
     "resolved_sha256": "23145e0c20a093421a02affd23484c24c6907828147c0561f2f6a701bd6c40bc"
   },
   {
-    "toml": "configs/migrated/tandem/spacing_20D.toml",
+    "toml": "cases/tandem/spacing_20D.toml",
     "sources": [
       "results/tandem_cylinders/configs/spacing_20D/config.txt",
       "results/tandem_cylinders/configs/spacing_20D/experimental_config.txt",
@@ -144,7 +144,7 @@
     "resolved_sha256": "aaaefcef5e99212e1bc3c98ca4fd286fe9286f96d42a0a7666d60533f515c37d"
   },
   {
-    "toml": "configs/migrated/tandem/tandem_spacing_20D_outlet_100.toml",
+    "toml": "cases/tandem/tandem_spacing_20D_outlet_100.toml",
     "sources": [
       "results/tandem_cylinders/configs/tandem_spacing_20D_outlet_100/config.txt",
       "results/tandem_cylinders/configs/tandem_spacing_20D_outlet_100/experimental_config.txt",
@@ -153,7 +153,7 @@
     "resolved_sha256": "6fc613f61b4fc96c033a62b32b81af2f36f2ec7546efe0ec5b2242079e165a60"
   },
   {
-    "toml": "configs/migrated/tandem_256x512/spacing_2D.toml",
+    "toml": "cases/tandem_spacing_256x512/spacing_2D.toml",
     "sources": [
       "cases/tandem_spacing_256x512/spacing_2D/config.txt",
       "cases/tandem_spacing_256x512/spacing_2D/experimental_config.txt",
@@ -162,7 +162,7 @@
     "resolved_sha256": "ab7b12679c328bdff671fc0a8b4e9de4616ab17146774a4c45c6e92f966602a0"
   },
   {
-    "toml": "configs/migrated/tandem_256x512/spacing_3D.toml",
+    "toml": "cases/tandem_spacing_256x512/spacing_3D.toml",
     "sources": [
       "cases/tandem_spacing_256x512/spacing_3D/config.txt",
       "cases/tandem_spacing_256x512/spacing_3D/experimental_config.txt",
@@ -171,7 +171,7 @@
     "resolved_sha256": "06618b808d2d9ed96de49a98d2a009220b0551a3875c2aae14f5b5fb8bc309f9"
   },
   {
-    "toml": "configs/migrated/tandem_256x512/spacing_5D.toml",
+    "toml": "cases/tandem_spacing_256x512/spacing_5D.toml",
     "sources": [
       "cases/tandem_spacing_256x512/spacing_5D/config.txt",
       "cases/tandem_spacing_256x512/spacing_5D/experimental_config.txt",
@@ -180,7 +180,7 @@
     "resolved_sha256": "418909ff11082d8e25d0ffb7824bc5353cf29b7669d2b83554ae1e3b0be4835e"
   },
   {
-    "toml": "configs/migrated/tandem_256x512/spacing_7D.toml",
+    "toml": "cases/tandem_spacing_256x512/spacing_7D.toml",
     "sources": [
       "cases/tandem_spacing_256x512/spacing_7D/config.txt",
       "cases/tandem_spacing_256x512/spacing_7D/experimental_config.txt",

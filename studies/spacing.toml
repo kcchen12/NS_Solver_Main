@@ -1,0 +1,6 @@
+cases = [
+  "tandem/spacing_02D", "tandem/spacing_03D", "tandem/spacing_05D",
+  "tandem/spacing_07D", "tandem/spacing_09D", "tandem/spacing_11D",
+  "tandem/spacing_14D", "tandem/spacing_17D", "tandem/spacing_20D",
+  "tandem/single_cylinder_outlet_50", "tandem/tandem_spacing_20D_outlet_100",
+]

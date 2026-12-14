@@ -78,3 +78,20 @@ and restart left separate resolved configuration records.
   modules. Keep experimental multigrid outside the simulation CLI.
 - Reorganize post-processing, output layouts, benchmarks, and HPC tooling.
   Validate historical cases and Sol execution when those phases reach them.
+
+## Phase 2 complete
+
+The reference and 20 named cases retain all 21 original argument hashes.
+Use `python main.py --case tandem/spacing_03D` or an explicit TOML or TXT
+path. Run `python -m studies.run studies/smoke.toml` and repeat with
+`--resume`. Studies expand Cartesian sweeps, including individual body fields,
+and record input fingerprints, commands, attempts, logs and resolved settings.
+The 256x512 suite's tracked TXT files, figure and power table were restored.
+Its scripts moved to studies/tandem_256x512. The newer campaign and Furi
+scripts now have tracked copies under studies, with their historical data in
+place. Included restored split-report, power and history changes and tests.
+The backup stash and unrelated local text file remain.
+
+97 targeted tests passed. Extending the resume test exposed a one-step
+fixture with no earlier checkpoint. After lengthening that smoke example to
+t=0.25, all 3 study tests passed including checkpoint resumption and locking.

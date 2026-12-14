@@ -17,10 +17,32 @@ Each snapshot stores:
 """
 
 import os
+from pathlib import Path
 import tempfile
 import numpy as np
 
 from src.grid import CartesianGrid
+
+
+def split_run_results_dir(snapshot_dir):
+    """Find the results directory for an output/<case>/simulation layout."""
+    directory = Path(snapshot_dir).absolute()
+    if directory.name == "simulation" and directory.parent.parent.name == "output":
+        return directory.parents[2] / "results" / directory.parent.name
+    return None
+
+
+def snapshot_support_dirs(snapshot_dir):
+    """Search for grid and monitor files alongside snapshots or in split results."""
+    results = split_run_results_dir(snapshot_dir)
+    folders = (Path(snapshot_dir),)
+    return folders if results is None else (*folders, results)
+
+
+def prepared_grid_paths(snapshot_dir):
+    for folder in snapshot_support_dirs(snapshot_dir):
+        for name in ("nonuniform_grid.npz", "uniform_grid.npz"):
+            yield folder / name
 
 try:
     import h5py

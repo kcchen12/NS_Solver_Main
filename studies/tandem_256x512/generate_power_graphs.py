@@ -9,7 +9,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-CAMPAIGN = Path(__file__).resolve().parent
+CAMPAIGN = Path(__file__).resolve().parents[2] / "cases/tandem_spacing_256x512"
 sys.path.insert(0, str(CAMPAIGN.parents[1]))
 from src.config import ConfigParser
 

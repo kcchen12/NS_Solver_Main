@@ -7,7 +7,7 @@ import os
 
 from src.config import ConfigParser
 from src.grid import CartesianGrid, build_nonuniform_grid_metadata
-from src.io_utils import save_grid_metadata, save_grid_metadata_dict
+from src.io_utils import save_grid_metadata, save_grid_metadata_dict, split_run_results_dir
 
 
 def parse_args() -> argparse.Namespace:
@@ -144,10 +144,9 @@ def _default_output_name(grid_type: str) -> str:
 
 if __name__ == "__main__":
     args = parse_args()
-    os.makedirs(args.outdir, exist_ok=True)
-
     output_name = args.output_name or _default_output_name(args.grid_type)
-    output_path = os.path.join(args.outdir, output_name)
+    output_dir = split_run_results_dir(args.outdir) or args.outdir
+    output_path = os.path.join(output_dir, output_name)
     display_path = output_path.replace("\\", "/")
 
     if args.grid_type == "uniform":

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 import main
+from src.harvested_power import harvested_power_report_lines
 from src.grid import CartesianGrid
 from src.ibm import ImmersedBoundary
 from src.io_utils import load_snapshot
@@ -182,15 +183,23 @@ def test_velocity_squared_monitor_ignored_without_free_y(tmp_path, monkeypatch):
     assert not (tmp_path / "output" / "y_velocity_squared.csv").exists()
 
 
-@pytest.mark.parametrize("monitor,primary_monitor", [(False, False), (True, True), (True, False)])
+@pytest.mark.parametrize("monitor,primary_monitor,split", [
+    (False, False, False), (True, True, False), (True, False, False), (True, True, True),
+])
 def test_both_cylinders_oscillate_independently_of_power_monitor(
-        tmp_path, monkeypatch, monitor, primary_monitor):
+        tmp_path, monkeypatch, monitor, primary_monitor, split):
     args = parse_case(tmp_path, monkeypatch, extra=[
         "--cylinder-free-y-dof", "true",
         "--cylinder-free-y-initial-velocity", "-0.12",
         "--cylinder-free-y-monitor-velocity-squared", str(primary_monitor),
         "--cylinder-downstream-monitor-velocity-squared", str(monitor),
     ])
+    output = tmp_path / "output"
+    results = output
+    if split:
+        output = output / "spacing_03D" / "simulation"
+        results = tmp_path / "results" / "spacing_03D"
+        args.outdir = str(output)
     args.t_end = 0.01
     monkeypatch.setattr(main, "_run_auto_outputs", lambda grid, args: None)
     monkeypatch.setattr(main.FractionalStepSolver, "suggest_dt", lambda *a, **k: 0.001)
@@ -200,9 +209,9 @@ def test_both_cylinders_oscillate_independently_of_power_monitor(
     assert rear.x == pytest.approx(4.4)
     assert front.last_force_y != pytest.approx(rear.last_force_y)
     assert front.velocity_y != pytest.approx(rear.velocity_y)
-    history_path = tmp_path / "output" / "tandem_y_velocity_squared.csv"
+    history_path = results / "tandem_y_velocity_squared.csv"
     assert history_path.exists() is monitor
-    assert (tmp_path / "output" / "y_velocity_squared.csv").exists() is primary_monitor
+    assert (results / "y_velocity_squared.csv").exists() is primary_monitor
     if monitor:
         history = np.loadtxt(history_path, delimiter=",", skiprows=1)
         assert history.shape == (11, 6)
@@ -211,9 +220,15 @@ def test_both_cylinders_oscillate_independently_of_power_monitor(
         np.testing.assert_allclose(history[:, 5], history[:, 2] + history[:, 4])
         assert history[-1, 1] == pytest.approx(front.velocity_y)
         assert history[-1, 3] == pytest.approx(rear.velocity_y)
-        assert (tmp_path / "output" / "tandem_y_velocity_squared.png").stat().st_size > 1000
+        assert (results / "tandem_y_velocity_squared.png").stat().st_size > 1000
 
-    snapshot = sorted((tmp_path / "output").glob("snap_*.npz"))[-1]
+    if split:
+        assert all(path.match("snap_*.npz") for path in output.iterdir())
+        assert (results / "uniform_grid.npz").is_file()
+        assert main.get_runtime_grid(args)[1]
+        assert "every-step velocity monitor" in "\n".join(harvested_power_report_lines(output))
+
+    snapshot = sorted(output.glob("snap_*.npz"))[-1]
     *_, metadata = load_snapshot(str(snapshot), fmt="numpy")
     assert metadata["cylinder_downstream_center_y"] == pytest.approx(rear.y)
     assert metadata["cylinder_downstream_velocity_y"] == pytest.approx(rear.velocity_y)
@@ -222,7 +237,7 @@ def test_both_cylinders_oscillate_independently_of_power_monitor(
     args.resume_from = str(snapshot)
     args.t_end = 0.0125
     monitor_paths = [path for path in (
-        history_path, tmp_path / "output" / "y_velocity_squared.csv"
+        history_path, results / "y_velocity_squared.csv"
     ) if path.exists()]
     for path in monitor_paths:
         with path.open("a") as stream:
@@ -241,7 +256,7 @@ def test_both_cylinders_oscillate_independently_of_power_monitor(
     main.run(args)
     np.testing.assert_allclose(states_before_step, [
         (spec.y, spec.velocity_y, spec.last_force_y) for spec in (front, rear)])
-    latest = sorted((tmp_path / "output").glob("snap_*.npz"))[-1]
+    latest = sorted(output.glob("snap_*.npz"))[-1]
     assert load_snapshot(str(latest))[3] == pytest.approx(args.t_end)
     for path in monitor_paths:
         resumed = np.loadtxt(path, delimiter=",", skiprows=1)
