@@ -13,7 +13,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from benchmark_openmp import CASES, parse_grid
-from src.threading_config import AVAILABLE_CPUS, configure_thread_environment
+from src.backends.threading_config import AVAILABLE_CPUS, configure_thread_environment
 
 
 def run(args):

@@ -12,9 +12,9 @@ try:
 except ModuleNotFoundError:
     import tomli as tomllib
 
-from src.config import ConfigParser
-from src.config_schema import FIELDS
-from src.threading_config import requested_threads
+from src.configuration.legacy import ConfigParser
+from src.configuration.schema import FIELDS
+from src.backends.threading_config import requested_threads
 
 
 def location(scope, key):

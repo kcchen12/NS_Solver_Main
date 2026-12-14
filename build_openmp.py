@@ -20,8 +20,8 @@ def main():
     compiler = shutil.which(args.compiler)
     if compiler is None:
         parser.error(f"compiler {args.compiler!r} not found; load a compiler or pass --compiler")
-    source = Path(__file__).resolve().parent / "src" / "openmp_kernels.c"
-    library = (args.output or source.with_name(
+    source = Path(__file__).resolve().parent / "src" / "backends" / "openmp_kernels.c"
+    library = (args.output or source.parents[1] / (
         "_openmp_native.dll" if os.name == "nt" else "_openmp_native.so")).resolve()
     style = args.compiler_style or (
         "msvc" if Path(compiler).stem.lower() in {"cl", "clang-cl"} else "gnu"

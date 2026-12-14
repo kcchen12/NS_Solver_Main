@@ -21,7 +21,7 @@ from pathlib import Path
 import tempfile
 import numpy as np
 
-from src.grid import CartesianGrid
+from src.solver.grid import CartesianGrid
 
 
 def split_run_results_dir(snapshot_dir):

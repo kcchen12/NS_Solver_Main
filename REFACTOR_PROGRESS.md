@@ -107,3 +107,17 @@ and restart state stay with IBM.
 
 IBM, translation, tandem, solver and OpenMP checks passed 113 tests with
 one opt-in long wake test deferred to Phase 6.
+
+## Phase 4 complete
+
+The numerical modules and runtime grid, time loop and checkpoint handling are
+under src/solver. src/configuration contains parsing, schema and CLI validation.
+src/backends selects NumPy or OpenMP independently of the cached SciPy or
+PARDISO pressure solve. Compatibility imports and native library paths preserve
+existing callers. Optional HDF5 and MPI helper dependencies are separately
+installable. The benchmark and multigrid harness patch the projection module.
+
+Built the OpenMP DLL with local GCC. With the fresh DLL and installed oneMKL,
+152 targeted tests passed and the two long wake tests were deferred. An isolated
+24x16 simulation reached t=0.01 with MPI, HDF5, OpenMP and PARDISO imports
+disabled.

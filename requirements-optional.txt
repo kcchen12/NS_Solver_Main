@@ -1,0 +1,3 @@
+# Optional legacy MPI helpers and HDF5 snapshots.
+mpi4py>=3.0.0
+h5py>=3.0.0

@@ -5,15 +5,15 @@ import json
 from pathlib import Path
 
 from pressure_multigrid import iterative_factory, make_experiment_solver
-from src.threading_config import configure_thread_environment
+from src.backends.threading_config import configure_thread_environment
 
 configure_thread_environment(pardiso=True)
 
 import numpy as np
 from analyze_aerodynamics import _compute_coefficients, _compute_fourier_power_spectrum
-from src.boundary import BoundaryConfig
-from src.grid import CartesianGrid
-from src.poisson import PoissonSolver
+from src.solver.boundary import BoundaryConfig
+from src.solver.grid import CartesianGrid
+from src.solver.poisson import PoissonSolver
 from tests.test_openmp import _mass_metrics
 
 

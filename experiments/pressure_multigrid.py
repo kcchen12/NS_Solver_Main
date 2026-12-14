@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.threading_config import AVAILABLE_CPUS, configure_thread_environment
+from src.backends.threading_config import AVAILABLE_CPUS, configure_thread_environment
 
 
 def interpolation(coords):
@@ -104,7 +104,7 @@ def iterative_factory(method, warm, library=None, threads=1, rtol=1e-12):
     import numpy as np
     from scipy.sparse import diags
     from scipy.sparse.linalg import cg
-    from src.poisson import (PoissonSolver, build_poisson_matrix,
+    from src.solver.poisson import (PoissonSolver, build_poisson_matrix,
                              _has_outflow_dirichlet, _regularize_neumann_matrix)
 
     class IterativePressure(PoissonSolver):
@@ -183,7 +183,7 @@ def iterative_factory(method, warm, library=None, threads=1, rtol=1e-12):
 
 def make_experiment_solver(nx, ny, case, method, warm, flow_threads, pressure_threads,
                            library, *, compact=False):
-    import src.solver as flow
+    import src.solver.projection as flow
     from benchmark_openmp import make_solver
 
     flow_backend = "full" if flow_threads > 0 else "numpy"

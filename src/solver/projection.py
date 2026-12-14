@@ -40,13 +40,13 @@ incompressible Navier-Stokes equations", J. Comput. Phys. 59, 308–323.
 
 import numpy as np
 
-from src.grid import CartesianGrid
-from src.boundary import BoundaryConfig, apply_velocity_bc, apply_pressure_bc, \
+from src.solver.grid import CartesianGrid
+from src.solver.boundary import BoundaryConfig, apply_velocity_bc, apply_pressure_bc, \
     apply_post_correction_bc
-from src.operators import rhs_u, rhs_v, divergence
-from src.poisson import PoissonSolver
-from src.rk3 import ssp_rk3_step
-from src.ibm import ImmersedBoundary
+from src.solver.operators import rhs_u, rhs_v, divergence
+from src.solver.poisson import PoissonSolver
+from src.solver.rk3 import ssp_rk3_step
+from src.solver.ibm import ImmersedBoundary
 
 
 class FractionalStepSolver:

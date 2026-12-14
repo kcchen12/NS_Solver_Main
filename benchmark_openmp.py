@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 
-from src.threading_config import AVAILABLE_CPUS, configure_thread_environment
+from src.backends.threading_config import AVAILABLE_CPUS, configure_thread_environment
 
 
 THREADS = [1, 2, 4, 8, 16, 32, 64, 100]
@@ -26,9 +26,9 @@ BACKENDS = ("numpy", "momentum", "full")
 
 def make_solver(nx, ny, case, backend="numpy", threads=1, *, compact=False, kernels=None,
                 pressure_backend="scipy", pressure_threads=None):
-    from src.boundary import BoundaryConfig
-    from src.grid import CartesianGrid, build_nonuniform_grid_metadata
-    from src.ibm import ImmersedBoundary
+    from src.solver.boundary import BoundaryConfig
+    from src.solver.grid import CartesianGrid, build_nonuniform_grid_metadata
+    from src.solver.ibm import ImmersedBoundary
     from src.solver import FractionalStepSolver
 
     if compact:
@@ -40,7 +40,7 @@ def make_solver(nx, ny, case, backend="numpy", threads=1, *, compact=False, kern
     bc = BoundaryConfig("inflow", "outflow", "farfield", "farfield",
                         farfield_mode="neumann", outflow_speed=1)
     if backend != "numpy":
-        from src.openmp_solver import OpenMPFractionalStepSolver, OpenMPImmersedBoundary, OpenMPKernels
+        from src.backends.openmp import OpenMPFractionalStepSolver, OpenMPImmersedBoundary, OpenMPKernels
         if kernels is None:
             kernels = OpenMPKernels(threads)
     ibm = ImmersedBoundary(grid) if backend != "full" else OpenMPImmersedBoundary(grid, kernels)
@@ -117,11 +117,11 @@ def run_worker(spec):
     import numpy as np
     import scipy
 
-    import src.solver as flow
+    import src.solver.projection as flow
 
     kernels = None
     if spec["backend"] != "numpy":
-        from src.openmp_solver import OpenMPKernels
+        from src.backends.openmp import OpenMPKernels
         kernels = OpenMPKernels(spec["threads"])
 
     timers = ComponentTimes()
