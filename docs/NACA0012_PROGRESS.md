@@ -45,3 +45,9 @@ Resume with `python scripts/validate_naca0012.py --quick` after phase 5.
 Interface complete. Signed trial rates including zero converted to balanced pairs. Channel and balanced tests passed 3. Actual geometry, pressure feedback and validation deferred pending design. Next extend studies.
 
 Resume with `python scripts/validate_naca0012.py --quick` after phase 6.
+
+## 7 Parametric studies
+
+Complete. Study generation and sweep checks passed 2. Ran the two-case demonstration and --resume in output/naca0012-validation/demo-7. Each case retained one attempt. CSV shows Re_c=100, k=π and St_h=.1. Next verify backend parity, SOL entry and comprehensive regression.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 7.

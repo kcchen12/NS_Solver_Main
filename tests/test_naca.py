@@ -249,3 +249,12 @@ def test_channel_adapter():
         pair = coupled_pair(Stub(), ports, SlotPair(frequency=1., ramp=2.), 2.)
         assert 2*pair.profile(pair.center, ports.time)[0] == pytest.approx(rate)
         assert abs(pair.metrics(Airfoil(1., 1., 2.), ports.time, 1.)[0]) < 1e-15
+
+def test_airfoil_study():
+    from analysis.studies.naca import comparison_key
+    from studies.run import expand
+    plans = list(expand(ROOT/"studies/naca0012.toml"))
+    assert len(plans) == 2 and plans[0][0]["id"] != plans[1][0]["id"]
+    assert comparison_key(plans[0][1]) == comparison_key(plans[1][1])
+    plans[1][1]["fluid"]["re"] *= 2
+    assert comparison_key(plans[0][1]) != comparison_key(plans[1][1])
