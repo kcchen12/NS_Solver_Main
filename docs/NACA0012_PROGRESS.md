@@ -21,3 +21,9 @@ Resume with `python scripts/validate_naca0012.py --quick`.
 Complete. Quick NumPy and OpenMP (4 threads) passed 7 each. Differentiation during and after startup, periodicity, combined no-slip and absolute-time restart agree. Fixed t=.04 transverse IBM force 2.43e-17, max divergence 4.16 including IBM faces. Investigate spatial divergence before research use. Next add exterior stress recovery.
 
 Resume with `python scripts/validate_naca0012.py --quick` after phase 2.
+
+## 3 Surface extraction
+
+Complete. Quick passed 9. Manufactured cubic tangential profile at 32, 64 and 128 cells/chord yielded absolute Cf errors 3.645e-4, 9.459e-5 and 2.242e-5. Linear pressure recovered to floating precision. Max |Cl| 2.0e-15 over the symmetric smoke history. Next detect persistent reversed shear. No claim of physical convergence.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 3.

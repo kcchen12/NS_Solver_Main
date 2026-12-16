@@ -94,3 +94,42 @@ def test_moving_restart(monkeypatch, tmp_path):
     if "NACA_OUTPUT" in os.environ:
         from analysis.single.naca import plot_fields
         plot_fields(s, path/"moving.png")
+        from analysis.single.naca import report
+        args.outdir = str(path/"moving")
+        assert np.isfinite(report(args, path/"moving_surface")).all()
+
+def test_stress_refinement():
+    from src.grid import CartesianGrid
+    from src.geometry.motion import Flapping
+    from analysis.single.naca import sample
+    foil = Airfoil(1, 1, motion=Flapping(.1, .2, 1))
+    time = 0.
+    _, xy, tangent, normal = foil.surface(time, "upper")
+    k = 50
+    errors = []
+    for cells in (32, 64, 128):
+        g = CartesianGrid(3*cells, 2*cells, lx=3, ly=2)
+        u, v = foil.velocity(time, g.yc[None, :], g.xc[:, None])
+        def tangential(x, y):
+            r = (x[:, None]-xy[k, 0])*normal[k, 0] + (y[None, :]-xy[k, 1])*normal[k, 1]
+            return 2*r+r**3
+        u = u + tangent[k, 0]*tangential(g.xf, g.yc)
+        v = v + tangent[k, 1]*tangential(g.xc, g.yf)
+        p = 3+g.xc[:, None]+2*g.yc[None, :]
+        data, _ = sample(g, foil, time, "upper", u, v, p, .1, 2., rho=3., p_inf=3.)
+        np.testing.assert_allclose(data["Cp"], (xy[:, 0]+2*xy[:, 1])/2, atol=1e-13)
+        errors.append(abs(data["Cf"][k]-.1))
+    # Cubic truncation and interpolation contribute O(dx²) at this point.
+    assert errors[2] < errors[1] < errors[0] < .001
+    if "NACA_OUTPUT" in os.environ:
+        np.savetxt(Path(os.environ["NACA_OUTPUT"])/"shear_error.txt", errors)
+
+
+def test_surface_report(monkeypatch, tmp_path):
+    from analysis.single.naca import report
+    path = Path(os.getenv("NACA_OUTPUT", tmp_path))
+    args = options(monkeypatch, path/"surface_run")
+    simulate(args)
+    history = report(args, path/"surface")
+    np.testing.assert_allclose(history[:, 3:], 0, atol=1e-11)
+    assert np.isfinite(history).all()
