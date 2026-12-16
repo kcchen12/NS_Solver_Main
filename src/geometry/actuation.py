@@ -1,9 +1,20 @@
 """Mass-balanced prescribed transpiration through one smooth slot pair."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Protocol
 
 import numpy as np
 
 from .shapes import half_thickness
+
+
+class Actuator(Protocol):
+    """Prescribed MAC targets, surface kinematics and per-span diagnostics."""
+    amplitude: float
+
+    def strength(self, time): ...
+    def faces(self, foil, time, grid): ...
+    def normal_speed(self, foil, time, side, z): ...
+    def metrics(self, foil, time, speed): ...
 
 
 @dataclass(frozen=True)
@@ -73,3 +84,31 @@ class SlotPair:
         dx = self.width*foil.chord/(len(z)-1)
         return (dx*flux.sum(), 2*dx*(flux*vn).sum()/(speed**2*foil.chord),
                 .5*dx*(abs(flux)*vn**2).sum())
+
+@dataclass(frozen=True)
+class PortConditions:
+    """Fluid pressures at upstream and downstream lobes, in consistent units."""
+    time: float
+    upstream: float
+    downstream: float
+    density: float
+    viscosity: float
+
+
+class Channel(Protocol):
+    """A future model owns its geometry and state. Evaluation must be repeatable."""
+    def volume_rate(self, ports: PortConditions) -> float:
+        """Signed per-span rate exiting upstream and entering downstream."""
+        ...
+
+
+def coupled_pair(channel: Channel, ports: PortConditions, pair: SlotPair, chord: float):
+    """Convert one trial channel solution to balanced instantaneous IBM data."""
+    if not (chord > 0 and ports.density > 0 and ports.viscosity > 0):
+        raise ValueError("positive chord, density and dynamic viscosity required")
+    rate = channel.volume_rate(ports)
+    if not np.isfinite(rate):
+        raise ValueError("channel returned nonfinite flow")
+    # The primitive at the central split equals the single-lobe volume rate.
+    amplitude = rate*3*np.sqrt(3)*np.pi/(4*chord*pair.width)
+    return replace(pair, amplitude=amplitude, frequency=0., phase=0., ramp=0.)

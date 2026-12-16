@@ -237,3 +237,15 @@ def test_control_run(monkeypatch, tmp_path):
     history = report(args, path/"control_surface")
     assert np.all(history[:, 6] > 0)
     np.testing.assert_allclose(history[:, 5], 0, atol=1e-15)
+
+def test_channel_adapter():
+    from src.geometry.actuation import PortConditions, SlotPair, coupled_pair
+    class Stub:
+        def volume_rate(self, ports):
+            return ports.downstream-ports.upstream
+
+    for rate in (-.01, 0., .01):
+        ports = PortConditions(.1, 0., rate, 1., .01)
+        pair = coupled_pair(Stub(), ports, SlotPair(frequency=1., ramp=2.), 2.)
+        assert 2*pair.profile(pair.center, ports.time)[0] == pytest.approx(rate)
+        assert abs(pair.metrics(Airfoil(1., 1., 2.), ports.time, 1.)[0]) < 1e-15

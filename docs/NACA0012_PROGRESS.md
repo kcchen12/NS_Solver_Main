@@ -39,3 +39,9 @@ Resume with `python scripts/validate_naca0012.py --quick` after phase 4.
 Complete for balanced pairs. Quick 14 passed. Zero amplitude matched exactly, both sides had <1e-15 net prescribed flux and discrete curl divergence within 1e-13. Added outer flux and L/D. A direct pytest run exposed missing Tk files, switched to noninteractive figures and all 4 targeted tests passed. Delivered flux at the immersed interface still requires refinement. Next provide the channel coupling interface.
 
 Resume with `python scripts/validate_naca0012.py --quick` after phase 5.
+
+## 6 Future Tesla valve coupling
+
+Interface complete. Signed trial rates including zero converted to balanced pairs. Channel and balanced tests passed 3. Actual geometry, pressure feedback and validation deferred pending design. Next extend studies.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 6.
