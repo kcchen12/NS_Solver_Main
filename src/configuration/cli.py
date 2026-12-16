@@ -726,7 +726,7 @@ def parse_args(inputs=None):
                          pitch_phase_deg=0., ramp=0., mode="sinusoidal",
                          slot_amplitude=0., slot_center=.35, slot_width=.3,
                          slot_side="upper", slot_frequency=0., slot_phase_deg=0.,
-                         slot_ramp=0.)
+                         slot_ramp=0., max_dt=0.)
     for name, default in foil_defaults.items():
         key = "airfoil_" + name
         dtype = type(default)
@@ -1072,6 +1072,8 @@ def parse_args(inputs=None):
     args.lx = float(args.x_max - args.x_min)
     args.ly = float(args.y_max - args.y_min)
     args.nonuniform_mode = "center-uniform"
+    if args.airfoil_max_dt < 0:
+        p.error("airfoil_max_dt must be nonnegative")
     if args.airfoil_profile == "legacy":
         for name, default in foil_defaults.items():
             key = "airfoil_" + name

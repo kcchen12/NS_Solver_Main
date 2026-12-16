@@ -258,3 +258,24 @@ def test_airfoil_study():
     assert comparison_key(plans[0][1]) == comparison_key(plans[1][1])
     plans[1][1]["fluid"]["re"] *= 2
     assert comparison_key(plans[0][1]) != comparison_key(plans[1][1])
+
+def test_stage_times_and_moment(monkeypatch, tmp_path):
+    from src.solver.ibm import ImmersedBoundary
+    times = []
+    original = ImmersedBoundary.apply
+
+    def record(self, *args, **kwargs):
+        times.append(kwargs["time"])
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(ImmersedBoundary, "apply", record)
+    args = options(monkeypatch, tmp_path, "combined")
+    args.t_end = .002
+    s = simulate(args)
+    np.testing.assert_allclose(times, [0, 0, .002, .001, .002, .002, .002], atol=1e-16)
+    ib = s.ibm
+    y = ib.airfoil.state(s.t)[0]
+    fx = -s.last_ibm_forcing_u*ib._u_control_area
+    fy = -s.last_ibm_forcing_v*ib._v_control_area
+    moment = np.sum((ib._v_x-ib.airfoil.x)*fy)-np.sum((ib._u_y-y)*fx)
+    assert moment == pytest.approx(ib.airfoil_moment, abs=1e-13)

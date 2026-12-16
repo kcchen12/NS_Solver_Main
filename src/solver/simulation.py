@@ -109,9 +109,10 @@ def simulate(args, grid=None, grid_loaded_from_file=False, *, on_complete=None):
     nu = _kinematic_viscosity(args, bc.u_inf, r)
 
     if is_root and args.verbose and args.cylinder and args.re_is_cylinder_based and r is not None:
-        d_cyl = 2.0 * r
-        print(
-            f"  Re interpretation: Re_D={args.re} with D={d_cyl:.4f} -> nu={nu:.6g}")
+        if getattr(ibm, "airfoil", None):
+            print(f"  Re_c={args.re} with c={ibm.airfoil.chord:.4f} -> nu={nu:.6g}")
+        else:
+            print(f"  Re interpretation: Re_D={args.re} with D={2*r:.4f} -> nu={nu:.6g}")
 
     initial_v_perturbation = 0.01 * \
         args.initial_v_perturbation_percent * bc.u_inf
@@ -207,6 +208,8 @@ def simulate(args, grid=None, grid_loaded_from_file=False, *, on_complete=None):
         monitor_tandem()
         while solver.t < args.t_end - 1e-12:
             dt = solver.suggest_dt(cfl_target=args.cfl)
+            if getattr(args, "airfoil_max_dt", 0.):
+                dt = min(dt, args.airfoil_max_dt)
             dt = min(dt, args.t_end - solver.t)
 
             solver.step(dt)

@@ -51,3 +51,9 @@ Resume with `python scripts/validate_naca0012.py --quick` after phase 6.
 Complete. Study generation and sweep checks passed 2. Ran the two-case demonstration and --resume in output/naca0012-validation/demo-7. Each case retained one attempt. CSV shows Re_c=100, k=π and St_h=.1. Next verify backend parity, SOL entry and comprehensive regression.
 
 Resume with `python scripts/validate_naca0012.py --quick` after phase 7.
+
+## 8 Verification and numerical limits
+
+Software verification complete where supported. Full regression 2220fb0cc13140aeaf85e4b910b280db passed 279, skipped 10. Four-thread quick passed 17. Added common-step refinement after seeing adaptive load scatter. Backend, mesh and config retest passed 34, skipped one PARDISO. See NACA0012.md for table. Numerical convergence and physical validation remain open. Next finish validation packaging and SOL.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 8.
