@@ -131,7 +131,7 @@ def test_surface_report(monkeypatch, tmp_path):
     args = options(monkeypatch, path/"surface_run")
     simulate(args)
     history = report(args, path/"surface")
-    np.testing.assert_allclose(history[:, 3:], 0, atol=1e-11)
+    np.testing.assert_allclose(history[:, 3:5], 0, atol=1e-11)
     assert np.isfinite(history).all()
 
 def test_separation():
@@ -194,3 +194,46 @@ def test_cycle(monkeypatch, tmp_path):
         s.u[10, 10] = value
         with pytest.raises(ValueError, match="nonfinite"):
             check_solution(s)
+
+@pytest.mark.parametrize("side", ["upper", "lower"])
+def test_balanced_actuation(side):
+    from src.grid import CartesianGrid
+    from src.geometry.actuation import SlotPair
+    from src.geometry.motion import Flapping
+    from src.ibm import ImmersedBoundary
+    from src.operators import divergence
+    grid = CartesianGrid(192, 128, lx=3, ly=2)
+    slot = SlotPair(.1, side=side, frequency=1., ramp=.2)
+    foil = Airfoil(1., 1., motion=Flapping(.04, .1, 1.), actuator=slot)
+    ib = ImmersedBoundary(grid)
+    ib.airfoil = foil
+    for time in (.1, .25, .75):
+        flux, cmu, power = slot.metrics(foil, time, 1.)
+        assert abs(flux) < 1e-15 and cmu > 0 and power > 0
+        a, b = slot.faces(foil, time, grid)
+        np.testing.assert_allclose(divergence(a, b, grid), 0, atol=1e-13)
+        u, v = np.zeros_like(a), np.zeros_like(b)
+        ib.apply(u, v, time=time)
+        interior = ib.mask_u[1:] & ib.mask_u[:-1] & ib.mask_v[:, 1:] & ib.mask_v[:, :-1]
+        assert interior.any()
+        np.testing.assert_allclose(divergence(u, v, grid)[interior], 0, atol=1e-13)
+        assert np.any(b[ib.mask_v])
+
+
+def test_control_run(monkeypatch, tmp_path):
+    from analysis.single.naca import report
+    path = Path(os.getenv("NACA_OUTPUT", tmp_path))
+    off = options(monkeypatch, tmp_path/"off", "uncontrolled")
+    base = options(monkeypatch, tmp_path/"base", "stationary0")
+    base.t_end = off.t_end = .01
+    s, baseline = simulate(off), simulate(base)
+    for field in "uvp":
+        np.testing.assert_array_equal(getattr(s, field), getattr(baseline, field))
+    args = options(monkeypatch, path/"controlled", "controlled")
+    args.t_end = .01
+    on = simulate(args)
+    check_solution(on)
+    assert np.max(abs(on.v-s.v)) > 0.
+    history = report(args, path/"control_surface")
+    assert np.all(history[:, 6] > 0)
+    np.testing.assert_allclose(history[:, 5], 0, atol=1e-15)

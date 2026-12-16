@@ -1,6 +1,7 @@
 """Closed NACA contours. Both sides run from nose to tail."""
 from dataclasses import dataclass, field
 from .motion import Flapping
+from .actuation import SlotPair
 import numpy as np
 from .shapes import Pose, Shape, half_thickness
 
@@ -15,6 +16,7 @@ class Airfoil:
     pivot: float = .25
     points: int = 101
     motion: Flapping = field(default_factory=Flapping)
+    actuator: SlotPair = field(default_factory=SlotPair)
 
     def __post_init__(self):
         if not (self.chord > 0 and self.ratio > 0 and 0 <= self.pivot <= 1 and self.points >= 3):
@@ -38,6 +40,10 @@ class Airfoil:
         y, a, _, _ = self.state(time)
         d = (.5 - self.pivot)*self.chord
         return Pose(self.x + d*np.cos(a), y + d*np.sin(a), np.rad2deg(a))
+
+    def slope(self, z):
+        with np.errstate(divide="ignore"):
+            return 5*self.ratio*(.14845/np.sqrt(z) - .126 - .7032*z + .8529*z**2 - .4144*z**3)
 
     def surface(self, time, side):
         sign = {"upper": 1, "lower": -1}[side]

@@ -779,6 +779,13 @@ class ImmersedBoundary(FaceMasks):
             self.update_airfoil(time)
             mu, mv = self.mask_u, self.mask_v
             ut, vt = self.airfoil.velocity(time, self._u_y[mu], self._v_x[mv])
+            slot = self.airfoil.actuator
+            if slot.amplitude:
+                jet_u, jet_v = slot.faces(self.airfoil, time, self.grid)
+                if slot.strength(time) and not (jet_u[mu].any() or jet_v[mv].any()):
+                    raise ValueError("unresolved actuator")
+                ut += jet_u[mu]
+                vt += jet_v[mv]
             if dt is not None and dt > 0:
                 du, dv = (ut-u[mu])/dt, (vt-v[mv])/dt
                 fx = -rho*du*self._u_control_area[mu]

@@ -465,8 +465,13 @@ def configure_bodies(ibm, args, is_root):
                               args.airfoil_mode, args.inflow_u)
             if args.inflow_v != 0 or args.inflow_u <= 0:
                 raise ValueError("closed airfoil cases require positive horizontal inflow")
+            from .actuation import SlotPair
+            slot = SlotPair(args.airfoil_slot_amplitude, args.airfoil_slot_center,
+                            args.airfoil_slot_width, args.airfoil_slot_side,
+                            args.airfoil_slot_frequency, np.deg2rad(args.airfoil_slot_phase_deg),
+                            args.airfoil_slot_ramp)
             foil = Airfoil(cx, cy, *_resolve_airfoil_geometry(args, r),
-                           args.airfoil_pivot, args.airfoil_points, motion)
+                           args.airfoil_pivot, args.airfoil_points, motion, slot)
             ibm.airfoil = foil
             ibm.update_airfoil(0.)
         elif translation_mode != "stationary":

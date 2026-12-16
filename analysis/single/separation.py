@@ -36,8 +36,9 @@ def candidates(x, cf, velocity, previous, *, edge=.05, width=.03):
 
 
 def separation_report(history, frames, destination):
-    import matplotlib.pyplot as plt
-    fig, axes = plt.subplots(2, 4, figsize=(16, 7), layout="constrained")
+    from matplotlib.figure import Figure
+    fig = Figure(figsize=(16, 7), layout="constrained")
+    axes = fig.subplots(2, 4)
     with (destination/"separation.csv").open("w", newline="") as output:
         writer = csv.writer(output)
         writer.writerow(["time", "phase", "side", "separation_x_c", "reattachment_x_c"])
@@ -80,4 +81,4 @@ def separation_report(history, frames, destination):
             heat.set(xlabel="x/c", ylabel="Phase", title=f"{side} mean Cf")
             fig.colorbar(mesh, ax=heat)
     fig.savefig(destination/"separation.png")
-    plt.close(fig)
+    fig.clear()

@@ -33,3 +33,9 @@ Resume with `python scripts/validate_naca0012.py --quick` after phase 3.
 Complete. Synthetic crossings, edge filtering, simultaneous bubbles and temporal persistence verified. Milestone full run 8890d35e83ed4d8ab9ca1851e085645e passed 270 with 9 optional skips (long wakes and unavailable MKL). Added cycle and deliberate corruption checks, then quick passed 11. Combined startup + period max exterior divergence 3.20e-14, max CFL 0.3175, peak touching IBM 29.57 including impulsive start. Exterior excludes two boundary layers of cells and cells touching reset faces. The interface defect is significant. Only conservative prescribed actuation is in scope next. No physical validation.
 
 Resume with `python scripts/validate_naca0012.py --quick` after phase 4.
+
+## 5 Balanced transpiration
+
+Complete for balanced pairs. Quick 14 passed. Zero amplitude matched exactly, both sides had <1e-15 net prescribed flux and discrete curl divergence within 1e-13. Added outer flux and L/D. A direct pytest run exposed missing Tk files, switched to noninteractive figures and all 4 targeted tests passed. Delivered flux at the immersed interface still requires refinement. Next provide the channel coupling interface.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 5.
