@@ -27,3 +27,9 @@ Resume with `python scripts/validate_naca0012.py --quick` after phase 2.
 Complete. Quick passed 9. Manufactured cubic tangential profile at 32, 64 and 128 cells/chord yielded absolute Cf errors 3.645e-4, 9.459e-5 and 2.242e-5. Linear pressure recovered to floating precision. Max |Cl| 2.0e-15 over the symmetric smoke history. Next detect persistent reversed shear. No claim of physical convergence.
 
 Resume with `python scripts/validate_naca0012.py --quick` after phase 3.
+
+## 4 Separation indicators
+
+Complete. Synthetic crossings, edge filtering, simultaneous bubbles and temporal persistence verified. Milestone full run 8890d35e83ed4d8ab9ca1851e085645e passed 270 with 9 optional skips (long wakes and unavailable MKL). Added cycle and deliberate corruption checks, then quick passed 11. Combined startup + period max exterior divergence 3.20e-14, max CFL 0.3175, peak touching IBM 29.57 including impulsive start. Exterior excludes two boundary layers of cells and cells touching reset faces. The interface defect is significant. Only conservative prescribed actuation is in scope next. No physical validation.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 4.

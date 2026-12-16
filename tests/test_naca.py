@@ -133,3 +133,64 @@ def test_surface_report(monkeypatch, tmp_path):
     history = report(args, path/"surface")
     np.testing.assert_allclose(history[:, 3:], 0, atol=1e-11)
     assert np.isfinite(history).all()
+
+def test_separation():
+    from analysis.single.separation import candidates
+    x = np.linspace(0., 1., 201)
+    cf = (x-.3)*(x-.7)
+    past = cf < 0
+    np.testing.assert_allclose(candidates(x, cf, cf, past), [[.3, .7]])
+    assert not candidates(x, cf, cf, ~past)
+    assert not candidates(x, cf, abs(cf), past)
+    assert candidates(x, -cf, -cf, ~past) == [(pytest.approx(.7), None)]
+    for lo, hi in ((.01, .2), (.45, .46), (.96, .99)):
+        f = (x-lo)*(x-hi)
+        assert candidates(x, f, f, f < 0) == []
+    f = .413-x
+    assert candidates(x, f, f, f < 0) == [(pytest.approx(.413), None)]
+    f = cf*(x-.8)*(x-.9)
+    np.testing.assert_allclose(candidates(x, f, f, f < 0), [[.3, .7], [.8, .9]])
+
+def check_solution(s):
+    """Projection residual away from reset faces and outer BC stencils."""
+    if not all(np.isfinite(a).all() for a in (s.u, s.v, s.p)):
+        raise ValueError("nonfinite solution")
+    ib = s.ibm
+    touched = ib.mask_u[:-1] | ib.mask_u[1:] | ib.mask_v[:, :-1] | ib.mask_v[:, 1:]
+    interior = np.zeros_like(touched)
+    interior[2:-2, 2:-2] = True
+    div = abs(s.divergence())
+    bulk = div[interior & ~touched].max()
+    # Second-order Poisson conditioning scales with N² on uniform grids.
+    eps = np.finfo(float).eps
+    scale = max(abs(s.u).max()/s.grid.dx_min, abs(s.v).max()/s.grid.dy_min)
+    if bulk > eps*max(s.grid.nx, s.grid.ny)**2*scale:
+        raise ValueError(f"exterior divergence {bulk}")
+    return bulk, div[touched].max(), div.max()
+
+
+def test_cycle(monkeypatch, tmp_path):
+    path = Path(os.getenv("NACA_OUTPUT", tmp_path))
+    args = options(monkeypatch, path/"cycle", "combined")
+    args.t_end = 1.2  # startup + one period
+    args.save_dt = .1
+    rows = []
+    from src.solver.projection import FractionalStepSolver
+    step = FractionalStepSolver.step
+
+    def checked(s, dt):
+        step(s, dt)
+        rows.append([s.t, *check_solution(s), s.cfl(dt)])
+
+    monkeypatch.setattr(FractionalStepSolver, "step", checked)
+    s = simulate(args)
+    assert s.t == pytest.approx(args.t_end)
+    np.savetxt(path/"cycle.txt", rows, header="t bulk_div IBM_div max_div CFL")
+    assert np.max(np.array(rows)[:, -1]) < 1  # advective Courant bound
+    s.u[10, 10] += 1
+    with pytest.raises(ValueError, match="divergence"):
+        check_solution(s)
+    for value in (np.nan, np.inf):
+        s.u[10, 10] = value
+        with pytest.raises(ValueError, match="nonfinite"):
+            check_solution(s)

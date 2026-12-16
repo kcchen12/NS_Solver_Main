@@ -152,6 +152,8 @@ def report(args, destination):
             ax.legend(fontsize=7)
     fig.savefig(destination/"surface.png")
     plt.close(fig)
+    from .separation import separation_report
+    separation_report(history, frames, destination)
     return history
 
 
