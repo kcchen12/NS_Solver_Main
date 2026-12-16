@@ -1,0 +1,11 @@
+# NACA0012 progress
+
+## Phase 0 complete
+
+- src/geometry/shapes.py provides inverse transforms and analytic MAC face masks for polygons, circles, squares and finite-edge NACA profiles centered at midchord. setup.py resolves legacy shapes, viscosity and free DoFs. Add shared closed thickness, pivot and oriented contour. Radius currently sets Re even with explicit chord.
+- motion.py and structure.py supply circle oscillation and free rigid velocities. ibm.py refreshes masks, integrates face impulses and free moments, and applies binary stationary or weighted moving targets. Extend for combined prescribed poses. projection.py currently uses step-start IBM during RK and updates at step end. Check stage timing and restart from absolute time.
+- analysis/single/aerodynamics.py has vectorized bilinear interpolation, snapshot and cylinder stress/force tools. Add exterior MAC probes, shear and separation specific to the airfoil. Keep cylinder reports separate.
+- src/configuration maps schema keys through TOML to legacy CLI. studies/run.py expands parameter products and resumes manifests. Reuse both. src/backends shares projection with OpenMP kernels and SciPy or optional Pardiso pressure solves. hpc/sol_openmp_sim.sbatch sources sol_openmp_env.sh for NS_PYTHON, build, affinity and srun.
+- Baseline `python -m pytest -q tests/test_ibm.py tests/test_rk3.py` passed 39. Existing tests also cover configuration, restart, operators, backends, HPC and studies.
+
+Resume on feature/naca0012-flow-control with the command above. On this Windows checkout use `.\.venv\Scripts\python.exe` for python. Remaining phases 1–4 geometry through separation first, then gated 5–7 control and studies, 8–10 regression, validation and documentation. No aerodynamic validation yet.
