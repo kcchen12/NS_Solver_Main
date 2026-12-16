@@ -304,6 +304,8 @@ def _cylinder_angular_velocity(args, time: float) -> float:
 
 def _kinematic_viscosity(args, inflow_u: float, cylinder_radius: float | None) -> float:
     if args.cylinder and args.re_is_cylinder_based and cylinder_radius is not None:
+        if getattr(args, "airfoil_profile", "legacy") == "closed":
+            return inflow_u * _resolve_airfoil_geometry(args, cylinder_radius)[0] / args.re
         return inflow_u * Shape(_resolve_experiment_overrides(args), cylinder_radius).reference_length / args.re
     return 1.0 / args.re
 
@@ -322,6 +324,10 @@ def configure_bodies(ibm, args, is_root):
             or args.cylinder_free_y_dof
             or args.cylinder_free_theta_dof
         )
+        profile = getattr(args, "airfoil_profile", "legacy")
+        if profile != "legacy":
+            if profile != "closed" or ibm_shape != "airfoil" or free_cylinder_dof:
+                raise ValueError("closed profile requires a prescribed or fixed airfoil")
         if free_cylinder_dof:
             if rotation_mode != "stationary" or translation_mode != "stationary":
                 raise ValueError(
@@ -450,6 +456,12 @@ def configure_bodies(ibm, args, is_root):
                 angle_offset=free_angle_deg,
                 polygon_points=free_polygon_points,
             )
+        elif profile == "closed":
+            from .airfoil import Airfoil
+            foil = Airfoil(cx, cy, *_resolve_airfoil_geometry(args, r),
+                           args.airfoil_pivot, args.airfoil_points)
+            ibm.airfoil = foil
+            ibm.add_shape(foil.shape, foil.pose(0))
         elif translation_mode != "stationary":
             ibm.add_translating_circle(
                 cx,

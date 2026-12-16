@@ -9,3 +9,9 @@
 - Baseline `python -m pytest -q tests/test_ibm.py tests/test_rk3.py` passed 39. Existing tests also cover configuration, restart, operators, backends, HPC and studies.
 
 Resume on feature/naca0012-flow-control with the command above. On this Windows checkout use `.\.venv\Scripts\python.exe` for python. Remaining phases 1–4 geometry through separation first, then gated 5–7 control and studies, 8–10 regression, validation and documentation. No aerodynamic validation yet.
+
+## Phase 1 complete
+
+Closed contour, pivot, MAC masks, three examples and field plot added. Quick passed 2 including mirror velocity and zero lift impulse within 1e-10 (roundoff allowance for the symmetric solve). IBM tests passed 35. Fixed legacy namespace regression, then configuration and NACA passed 33. Next implement motion and stage timing. Grid and domain convergence remain open.
+
+Resume with `python scripts/validate_naca0012.py --quick`.

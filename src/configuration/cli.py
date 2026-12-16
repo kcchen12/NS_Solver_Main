@@ -721,6 +721,13 @@ def parse_args(inputs=None):
                        float,
                    ),
                    help="Depth of the rectangular top indent for circle-with-top-indent")
+    foil_defaults = dict(profile="legacy", pivot=.25, points=101)
+    for name, default in foil_defaults.items():
+        key = "airfoil_" + name
+        dtype = type(default)
+        p.add_argument("--"+key.replace("_", "-"), type=dtype,
+                       default=_experimental_default(exp_cfg, experimental_config_enabled,
+                                                     key, default, dtype))
     p.add_argument("--airfoil-chord", type=float,
                    default=_experimental_default(
                        exp_cfg,
@@ -1060,6 +1067,12 @@ def parse_args(inputs=None):
     args.lx = float(args.x_max - args.x_min)
     args.ly = float(args.y_max - args.y_min)
     args.nonuniform_mode = "center-uniform"
+    if args.airfoil_profile == "legacy":
+        for name, default in foil_defaults.items():
+            key = "airfoil_" + name
+            if getattr(args, key) != default:
+                p.error(f"{key} requires airfoil_profile = closed")
+            delattr(args, key)
     args.experimental_config_enabled = bool(experimental_config_enabled)
     _apply_y_truncation_to_args(args, p)
     try:

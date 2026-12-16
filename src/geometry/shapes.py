@@ -21,11 +21,19 @@ class Shape:
     chord: float = 0.0
     thickness_ratio: float = 0.0
     polygon_points: np.ndarray | None = None
+    closed: bool = False
 
     @property
     def reference_length(self):
         # Existing simulations use the nominal diameter, even for bluff bodies.
         return 2.0 * self.radius
+
+
+def half_thickness(s, chord, ratio, closed=True):
+    edge = 0.1036 if closed else 0.1015
+    y = 5 * ratio * chord * (0.2969 * np.sqrt(s) - 0.1260 * s
+                             - 0.3516 * s**2 + 0.2843 * s**3 - edge * s**4)
+    return np.where(s == 1, 0., y) if closed else y
 
 
 class FaceMasks:
@@ -42,7 +50,7 @@ class FaceMasks:
         if shape.kind == "square":
             return self._rotated_rectangle_mask(x, y, cx, cy, shape.radius, shape.radius, angle)
         if shape.kind == "airfoil":
-            return self._naca_00xx_mask(x, y, cx, cy, shape.chord, shape.thickness_ratio, angle)
+            return self._naca_00xx_mask(x, y, cx, cy, shape.chord, shape.thickness_ratio, angle, shape.closed)
         if shape.kind == "polygon":
             return self._polygon_mask(x, y, cx, cy, shape.polygon_points, angle)
         raise ValueError(f"unsupported free body shape: {shape.kind}")
@@ -239,6 +247,7 @@ class FaceMasks:
         chord: float,
         thickness_ratio: float,
         angle_deg: float,
+        closed: bool = False,
     ) -> np.ndarray:
         chord = float(chord)
         thickness_ratio = float(thickness_ratio)
@@ -252,13 +261,7 @@ class FaceMasks:
         y_local = -sin_a * x_rel + cos_a * y_rel
 
         s = np.clip(x_local / chord, 0.0, 1.0)
-        y_thickness = 5.0 * thickness_ratio * chord * (
-            0.2969 * np.sqrt(s)
-            - 0.1260 * s
-            - 0.3516 * s ** 2
-            + 0.2843 * s ** 3
-            - 0.1015 * s ** 4
-        )
+        y_thickness = half_thickness(s, chord, thickness_ratio, closed)
         return (
             (x_local >= 0.0)
             & (x_local <= chord)

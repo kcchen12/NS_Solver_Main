@@ -1,6 +1,9 @@
 """Input keys supported by the current simulation driver."""
 
 FIELDS = {'experiment': {'airfoil_angle_deg': 'float',
+                'airfoil_profile': 'str',
+                'airfoil_pivot': 'float',
+                'airfoil_points': 'int',
                 'airfoil_chord': 'float',
                 'airfoil_thickness_percent': 'float',
                 'cylinder_downstream': 'bool',
