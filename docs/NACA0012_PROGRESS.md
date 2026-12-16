@@ -63,3 +63,21 @@ Resume with `python scripts/validate_naca0012.py --quick` after phase 8.
 Completed validation packaging. Full d1502b1396964644a043d8de34fc6b51 passed 281, skipped 10 (8 unavailable oneMKL, 2 opt-in wake tests). Four local SOL script checks passed. After adding whole-cycle reports NumPy b0c3feb6e6374ab79f2498c5446c7894 and four-thread OpenMP 1410f92dd0b746da8efcfd35f604f7f5 each passed 17 with zero skips. Uncontrolled outer flux at t=1.2 was -0.08088. No SOL job was submitted. Next finalize research caveats and reproduction guide.
 
 Resume with `python scripts/validate_naca0012.py --quick` after phase 9.
+
+## 10 Reproduction and open research questions
+
+Documentation complete. Verified main.py and analysis.single.naca using the same --config cases/naca0012/smoke.toml --outdir output/naca0012-validation/cli-check-10. All seven outputs present. Implementation phases 0–10 are committed locally. Open verification includes PARDISO, optional long wakes and a real SOL run. Prioritize mass balance, grid/time convergence, independent validation and channel design before physical interpretation.
+
+### Resume from the repository root
+
+```bash
+git status -sb
+python scripts/validate_naca0012.py --quick
+python scripts/validate_naca0012.py --quick --backend openmp --threads 4
+python scripts/validate_naca0012.py --full
+python -m studies.run studies/naca0012.toml --outdir output/naca0012-validation/demo-7 --resume
+```
+
+Use the full command at milestones. Test a single change with `python -m pytest -q tests/test_naca.py -k cycle`. Source inventory is available with `git diff --name-status main...HEAD`.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 10.
