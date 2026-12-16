@@ -458,10 +458,17 @@ def configure_bodies(ibm, args, is_root):
             )
         elif profile == "closed":
             from .airfoil import Airfoil
+            from .motion import Flapping
+            motion = Flapping(args.airfoil_heave, np.deg2rad(args.airfoil_pitch_deg),
+                              args.airfoil_frequency, np.deg2rad(args.airfoil_heave_phase_deg),
+                              np.deg2rad(args.airfoil_pitch_phase_deg), args.airfoil_ramp,
+                              args.airfoil_mode, args.inflow_u)
+            if args.inflow_v != 0 or args.inflow_u <= 0:
+                raise ValueError("closed airfoil cases require positive horizontal inflow")
             foil = Airfoil(cx, cy, *_resolve_airfoil_geometry(args, r),
-                           args.airfoil_pivot, args.airfoil_points)
+                           args.airfoil_pivot, args.airfoil_points, motion)
             ibm.airfoil = foil
-            ibm.add_shape(foil.shape, foil.pose(0))
+            ibm.update_airfoil(0.)
         elif translation_mode != "stationary":
             ibm.add_translating_circle(
                 cx,

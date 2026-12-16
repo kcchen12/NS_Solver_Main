@@ -52,3 +52,45 @@ def test_stationary(monkeypatch, tmp_path):
         plot_fields(s, path/"fixed.png")
         np.savetxt(path/"fixed.txt", [[s.t, s.last_ibm_force_y, abs(s.divergence()).max()]],
                    header="time IBM_y max_abs_div")
+
+@pytest.mark.parametrize("name", ["heave", "pitch", "combined", "coordinated"])
+def test_motion(name, monkeypatch, tmp_path):
+    from src.geometry.setup import configure_bodies
+    from src.grid import CartesianGrid
+    from src.ibm import ImmersedBoundary
+
+    args = options(monkeypatch, tmp_path, name)
+    ib = ImmersedBoundary(CartesianGrid(96, 64, lx=3, ly=2))
+    configure_bodies(ib, args, False)
+    foil = ib.airfoil
+    assert foil.motion.frequency == 1.
+    for time in (.064, .38):
+        eps = 1e-6
+        xy = foil.surface(time, "upper")[1]
+        velocity = np.column_stack(foil.velocity(time, xy[:, 1], xy[:, 0]))
+        diff = (foil.surface(time+eps, "upper")[1]-foil.surface(time-eps, "upper")[1])/(2*eps)
+        np.testing.assert_allclose(velocity, diff, atol=2e-9)
+        if name == "coordinated":
+            _, a, v, _ = foil.state(time)
+            assert a + np.arctan(v) == pytest.approx(0.)
+    np.testing.assert_allclose(foil.state(.38), foil.state(1.38), atol=1e-14)
+
+
+def test_moving_restart(monkeypatch, tmp_path):
+    path = Path(os.getenv("NACA_OUTPUT", tmp_path))
+    args = options(monkeypatch, path/"moving", "combined")
+    args.t_end = .05
+    s = simulate(args)
+    ib = s.ibm
+    u, v = ib.airfoil.velocity(s.t, ib._u_y[ib.mask_u], ib._v_x[ib.mask_v])
+    assert np.max(abs(u)) > 0
+    np.testing.assert_array_equal(s.u[ib.mask_u], u)
+    np.testing.assert_array_equal(s.v[ib.mask_v], v)
+    args.resume_from = str(sorted((path/"moving").glob("snap_*.npz"))[0])
+    args.outdir = str(tmp_path/"resumed")
+    other = simulate(args)
+    for field in "uvp":
+        np.testing.assert_allclose(getattr(s, field), getattr(other, field), atol=1e-12, rtol=1e-12)
+    if "NACA_OUTPUT" in os.environ:
+        from analysis.single.naca import plot_fields
+        plot_fields(s, path/"moving.png")

@@ -721,7 +721,9 @@ def parse_args(inputs=None):
                        float,
                    ),
                    help="Depth of the rectangular top indent for circle-with-top-indent")
-    foil_defaults = dict(profile="legacy", pivot=.25, points=101)
+    foil_defaults = dict(profile="legacy", pivot=.25, points=101, heave=0.,
+                         pitch_deg=0., frequency=0., heave_phase_deg=0.,
+                         pitch_phase_deg=0., ramp=0., mode="sinusoidal")
     for name, default in foil_defaults.items():
         key = "airfoil_" + name
         dtype = type(default)

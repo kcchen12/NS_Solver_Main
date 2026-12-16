@@ -57,6 +57,8 @@ class ImmersedBoundary(FaceMasks):
 
     def __init__(self, grid: CartesianGrid):
         self.grid = grid
+        self.airfoil = None
+        self.airfoil_moment = 0.
         # Binary masks: 1 = solid, 0 = fluid
         self.mask_u = np.zeros(grid.u_shape, dtype=bool)
         self.mask_v = np.zeros(grid.v_shape, dtype=bool)
@@ -96,6 +98,15 @@ class ImmersedBoundary(FaceMasks):
         self.rotating_circles: list[RotatingCircleSpec] = []
         self.translating_circles: list[TranslatingCircleSpec] = []
         self.free_y_circles: list[FreeYCircleSpec] = []
+
+    def update_airfoil(self, time):
+        """The closed profile is the sole prescribed body in this configuration."""
+        foil = self.airfoil
+        self.mask_u, self.mask_v = self.body_masks(foil.shape, foil.pose(time))
+        if not self.mask_u.any() or not self.mask_v.any():
+            raise ValueError("airfoil unresolved on staggered grid")
+        if (self.mask_u[[0, -1]].any() or self.mask_v[:, [0, -1]].any()):
+            raise ValueError("airfoil intersects domain boundary")
 
     def body_masks(self, shape: Shape, pose: Pose):
         return (self.mask_at(shape, pose, self._u_x, self._u_y),
@@ -764,6 +775,26 @@ class ImmersedBoundary(FaceMasks):
         force_y = 0.0
         forcing_u = None
         forcing_v = None
+        if self.airfoil is not None:
+            self.update_airfoil(time)
+            mu, mv = self.mask_u, self.mask_v
+            ut, vt = self.airfoil.velocity(time, self._u_y[mu], self._v_x[mv])
+            if dt is not None and dt > 0:
+                du, dv = (ut-u[mu])/dt, (vt-v[mv])/dt
+                fx = -rho*du*self._u_control_area[mu]
+                fy = -rho*dv*self._v_control_area[mv]
+                force_x, force_y = float(fx.sum()), float(fy.sum())
+                y = self.airfoil.state(time)[0]
+                self.airfoil_moment = float((fy*(self._v_x[mv]-self.airfoil.x)).sum()
+                                            - (fx*(self._u_y[mu]-y)).sum())
+            u[mu], v[mv] = ut, vt
+            if return_face_forcing:
+                forcing_u, forcing_v = np.zeros_like(u), np.zeros_like(v)
+                if dt is not None and dt > 0:
+                    forcing_u[mu], forcing_v[mv] = du, dv
+                return force_x, force_y, forcing_u, forcing_v
+            return force_x, force_y
+
         self._refresh_moving_circles(time)
         enforce_u_mask = self.mask_u
         enforce_v_mask = self.mask_v

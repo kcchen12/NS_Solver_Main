@@ -15,3 +15,9 @@ Resume on feature/naca0012-flow-control with the command above. On this Windows 
 Closed contour, pivot, MAC masks, three examples and field plot added. Quick passed 2 including mirror velocity and zero lift impulse within 1e-10 (roundoff allowance for the symmetric solve). IBM tests passed 35. Fixed legacy namespace regression, then configuration and NACA passed 33. Next implement motion and stage timing. Grid and domain convergence remain open.
 
 Resume with `python scripts/validate_naca0012.py --quick`.
+
+## 2 Prescribed motion
+
+Complete. Quick NumPy and OpenMP (4 threads) passed 7 each. Differentiation during and after startup, periodicity, combined no-slip and absolute-time restart agree. Fixed t=.04 transverse IBM force 2.43e-17, max divergence 4.16 including IBM faces. Investigate spatial divergence before research use. Next add exterior stress recovery.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 2.

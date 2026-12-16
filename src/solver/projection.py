@@ -158,10 +158,14 @@ class FractionalStepSolver:
         # ----------------------------------------------------------------
         # Step 1 — SSP-RK3 for convection-diffusion (no pressure)
         # ----------------------------------------------------------------
+        # Both momentum backends call prepare in Shu-Osher RHS order.
+        stage_times = iter((self.t, self.t + dt, self.t + .5*dt))
+
         def prepare(u, v):
             apply_velocity_bc(u, v, grid, bc, dt=dt)
             if self.ibm is not None and self.ibm.has_solid:
-                self.ibm.apply(u, v, time=self.t)
+                time = next(stage_times) if getattr(self.ibm, "airfoil", None) else self.t
+                self.ibm.apply(u, v, time=time)
 
         u_star, v_star = self._advance_momentum(prepare, dt)
 

@@ -1,5 +1,6 @@
 """Closed NACA contours. Both sides run from nose to tail."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from .motion import Flapping
 import numpy as np
 from .shapes import Pose, Shape, half_thickness
 
@@ -13,6 +14,7 @@ class Airfoil:
     angle: float = 0.
     pivot: float = .25
     points: int = 101
+    motion: Flapping = field(default_factory=Flapping)
 
     def __post_init__(self):
         if not (self.chord > 0 and self.ratio > 0 and 0 <= self.pivot <= 1 and self.points >= 3):
@@ -25,7 +27,12 @@ class Airfoil:
 
     def state(self, time):
         """Pivot y, CCW angle (rad), vertical speed and angular speed."""
-        return self.y, np.deg2rad(self.angle), 0., 0.
+        h, a, speed, omega = self.motion.state(time)
+        return self.y+h, np.deg2rad(self.angle)+a, speed, omega
+
+    def velocity(self, time, u_y, v_x):
+        y, _, speed, omega = self.state(time)
+        return -omega*(u_y-y), speed + omega*(v_x-self.x)
 
     def pose(self, time):
         y, a, _, _ = self.state(time)
