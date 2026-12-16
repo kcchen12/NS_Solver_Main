@@ -173,7 +173,7 @@ def test_cycle(monkeypatch, tmp_path):
     path = Path(os.getenv("NACA_OUTPUT", tmp_path))
     args = options(monkeypatch, path/"cycle", "combined")
     args.t_end = 1.2  # startup + one period
-    args.save_dt = .1
+    args.save_dt = .025
     rows = []
     from src.solver.projection import FractionalStepSolver
     step = FractionalStepSolver.step
@@ -187,6 +187,10 @@ def test_cycle(monkeypatch, tmp_path):
     assert s.t == pytest.approx(args.t_end)
     np.savetxt(path/"cycle.txt", rows, header="t bulk_div IBM_div max_div CFL")
     assert np.max(np.array(rows)[:, -1]) < 1  # advective Courant bound
+    if "NACA_OUTPUT" in os.environ:
+        from analysis.single.naca import report
+        history = report(args, path/"cycle_surface")
+        assert history[-1, 0] == pytest.approx(1.2)
     s.u[10, 10] += 1
     with pytest.raises(ValueError, match="divergence"):
         check_solution(s)

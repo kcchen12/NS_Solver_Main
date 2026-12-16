@@ -46,6 +46,7 @@ def separation_report(history, frames, destination):
             time_ax, phase_ax, profile, heat = axes[row]
             x = frames[0][side]["x_c"]
             previous = np.zeros_like(x, dtype=bool)
+            selected = None
             bins = np.zeros((40, len(x)))
             counts = np.zeros(40)
             for (time, phase, *_), frame in zip(history, frames):
@@ -56,7 +57,9 @@ def separation_report(history, frames, destination):
                 b = min(int(phase*len(bins)), len(bins)-1)
                 bins[b] += cf
                 counts[b] += 1
-                if not events:
+                if events:
+                    selected = time, cf, events
+                else:
                     writer.writerow([time, phase, side, None, None])
                 for pair in events:
                     writer.writerow([time, phase, side, *pair])
@@ -64,6 +67,8 @@ def separation_report(history, frames, destination):
                         if position is not None:
                             time_ax.scatter(time, position, c=color, s=8)
                             phase_ax.scatter(phase, position, c=color, s=8)
+            if selected is not None:
+                time, cf, events = selected
             profile.plot(x, cf, color="black")
             profile.axhline(0, color="gray", lw=.7)
             for j, (label, color) in enumerate(zip(("separation", "reattachment"), ("tab:red", "tab:blue"))):
@@ -73,6 +78,9 @@ def separation_report(history, frames, destination):
             profile.legend(fontsize=8)
             for ax, label in [(time_ax, "Time"), (phase_ax, "Phase")]:
                 ax.set(xlabel=label, ylabel=f"{side} x/c", ylim=(0, 1))
+                ax.set_xlim(0, history[-1, 0] if label == "Time" else 1)
+                if not ax.collections:
+                    ax.text(.5, .5, "No persistent crossings", ha="center", transform=ax.transAxes)
             means = np.ma.masked_where(np.broadcast_to(counts[:, None] == 0, bins.shape),
                                        bins/np.maximum(counts[:, None], 1))
             limit = max(float(abs(means).max()), np.finfo(float).eps)

@@ -15,13 +15,15 @@ BASH = str(GIT_BASH) if os.name == "nt" and GIT_BASH.exists() else shutil.which(
 
 @pytest.mark.skipif(not BASH, reason="Bash required for the Slurm script checks")
 @pytest.mark.parametrize("job, flags, expected", [
+    ("validate", [], "scripts/validate_naca0012.py --full --backend openmp --threads 6"),
     ("sim", ["--case", "reference"], "main.py --backend openmp"),
     ("bench", ["--steps", "2"], "-m benchmarks.openmp --threads 1 2 4"),
     ("bench", ["--pressure-benchmark", "--steps", "2"],
      "-m benchmarks.pressure --threads 1 2 4 --flow-threads 4"),
 ])
 def test_slurm_launch(tmp_path, job, flags, expected):
-    script = f"hpc/sol_openmp_{job}.sbatch"
+    script = ("hpc/sol_naca0012_validate.sbatch" if job == "validate"
+              else f"hpc/sol_openmp_{job}.sbatch")
     for target in [script, "hpc/sol_openmp_env.sh"]:
         subprocess.run([BASH, "-n", target], cwd=ROOT, check=True)
     commands = """

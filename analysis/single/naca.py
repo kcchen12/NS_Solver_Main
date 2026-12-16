@@ -16,7 +16,7 @@ def plot_fields(solver, path):
             for k in "uv":
                 m = getattr(ib, "mask_"+k)
                 ax.scatter(getattr(ib, "_"+k+"_x")[m], getattr(ib, "_"+k+"_y")[m], s=6, label=k)
-            ax.legend()
+            ax.legend(loc="lower center", bbox_to_anchor=(.5, -.7), ncol=2)
         else:
             mesh = ax.pcolormesh(g.xf, g.yf, field.T, cmap="viridis" if label == "Speed" else "coolwarm")
             fig.colorbar(mesh, ax=ax)

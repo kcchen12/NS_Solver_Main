@@ -57,3 +57,9 @@ Resume with `python scripts/validate_naca0012.py --quick` after phase 7.
 Software verification complete where supported. Full regression 2220fb0cc13140aeaf85e4b910b280db passed 279, skipped 10. Four-thread quick passed 17. Added common-step refinement after seeing adaptive load scatter. Backend, mesh and config retest passed 34, skipped one PARDISO. See NACA0012.md for table. Numerical convergence and physical validation remain open. Next finish validation packaging and SOL.
 
 Resume with `python scripts/validate_naca0012.py --quick` after phase 8.
+
+## 9 Validation commands
+
+Completed validation packaging. Full d1502b1396964644a043d8de34fc6b51 passed 281, skipped 10 (8 unavailable oneMKL, 2 opt-in wake tests). Four local SOL script checks passed. After adding whole-cycle reports NumPy b0c3feb6e6374ab79f2498c5446c7894 and four-thread OpenMP 1410f92dd0b746da8efcfd35f604f7f5 each passed 17 with zero skips. Uncontrolled outer flux at t=1.2 was -0.08088. No SOL job was submitted. Next finalize research caveats and reproduction guide.
+
+Resume with `python scripts/validate_naca0012.py --quick` after phase 9.
