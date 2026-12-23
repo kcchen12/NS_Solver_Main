@@ -139,6 +139,12 @@ def _snapshot_metadata(args, solver) -> dict:
                 metadata["ibm_moment_z"] = free_state["last_moment_z"]
                 metadata["cylinder_free_force_x"] = free_state["last_force_x"]
                 metadata["cylinder_free_force_y"] = free_state["last_force_y"]
+        foil = getattr(solver.ibm, "airfoil", None)
+        if foil is not None:
+            cy, angle, speed, omega = foil.state(solver.t)
+            metadata.update(airfoil_angle_rad=angle, airfoil_speed=speed,
+                            cylinder_omega=omega, airfoil_chord=foil.chord,
+                            airfoil_pivot=foil.pivot, ibm_moment_z=solver.ibm.airfoil_moment)
         metadata["cylinder_center_x"] = cx
         metadata["cylinder_center_y"] = cy
         metadata["cylinder_radius"] = radius

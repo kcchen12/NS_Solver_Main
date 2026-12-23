@@ -1,0 +1,20 @@
+cases = ["naca0012/combined"]
+
+[override.grid]
+nx = 192
+ny = 128
+
+[override.time]
+t_end = 0.04
+
+[sweep]
+"fluid.re" = [100.0]
+"bodies.primary.geometry.airfoil_angle_deg" = [0.0]
+"bodies.primary.motion.airfoil_heave" = [0.05]
+"bodies.primary.motion.airfoil_pitch_deg" = [8.0]
+"bodies.primary.motion.airfoil_frequency" = [1.0]
+"bodies.primary.motion.airfoil_pitch_phase_deg" = [90.0]
+"bodies.primary.motion.airfoil_slot_center" = [0.35]
+"bodies.primary.motion.airfoil_slot_amplitude" = [0.0, 0.05]
+"bodies.primary.motion.airfoil_slot_frequency" = [1.0]
+"bodies.primary.motion.airfoil_slot_phase_deg" = [90.0]

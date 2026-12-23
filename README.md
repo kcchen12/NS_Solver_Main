@@ -2,6 +2,8 @@
 
 NS_Solver solves two-dimensional incompressible flow on a staggered MAC grid. It uses finite volumes, SSP-RK3 momentum integration, a pressure projection and direct immersed-boundary forcing. Uniform and stretched grids, prescribed body motion, free structural response and equal-diameter tandem cylinders share one simulation driver.
 
+For stationary and flapping airfoils, see [NACA0012 cases, verification and limitations](docs/NACA0012.md) and the [development log](docs/NACA0012_PROGRESS.md).
+
 ## Quick start
 
 Use Python 3.10 or newer. In a fresh environment, install the serial requirements and run the short two-case study. Activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash after creating it.

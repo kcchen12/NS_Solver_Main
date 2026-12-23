@@ -146,6 +146,10 @@ def run_plans(path, directory, resume):
         save_manifest(manifest_path, manifest)
         if result.returncode:
             raise RuntimeError(f"{run['id']} failed, see {work / 'execution.log'}")
+    if plans and all(any(body.get("geometry", {}).get("airfoil_profile") == "closed"
+                         for body in doc.get("bodies", [])) for _, doc in plans):
+        from analysis.studies.naca import summarize
+        summarize(directory, plans)
     return manifest
 
 

@@ -19,6 +19,9 @@ from src.backends.threading_config import requested_threads
 
 def location(scope, key):
     """Canonical table and body role for an existing driver field."""
+    if key.startswith(("airfoil_heave", "airfoil_pitch", "airfoil_frequency",
+                       "airfoil_ramp", "airfoil_mode", "airfoil_slot_", "airfoil_max_dt")):
+        return ("motion",), "primary"
     if key.startswith("cylinder_downstream"):
         return ("geometry",), "downstream"
     if key == "cylinder" or key.startswith(("cylinder_", "ibm_", "airfoil_", "polygon_")):

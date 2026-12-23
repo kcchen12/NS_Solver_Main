@@ -1,0 +1,54 @@
+[grid]
+nx = 192
+ny = 128
+uniform_grid = true
+
+[domain]
+lx = 3.0
+ly = 2.0
+
+[fluid]
+re = 100.0
+re_is_cylinder_based = true
+
+[boundary]
+bc_left = "inflow"
+bc_right = "outflow"
+bc_bottom = "farfield"
+bc_top = "farfield"
+
+[initial]
+inflow_u = 1.0
+inflow_v = 0.0
+initial_v_perturbation_percent = 0.0
+
+[time]
+t_end = 0.5
+cfl = 0.3
+
+[output]
+save_dt = 0.01
+verbose = false
+outdir = "output/naca0012/stationary10"
+
+[post]
+plot = false
+
+[experiment]
+enable_experimental_config = true
+
+[[bodies]]
+role = "primary"
+
+[bodies.geometry]
+cylinder = true
+cylinder_experiment = "airfoil"
+cylinder_center_x = 1.0
+cylinder_center_y = 1.0
+cylinder_radius = 0.5
+airfoil_profile = "closed"
+airfoil_points = 101
+airfoil_pivot = 0.25
+airfoil_chord = 1.0
+airfoil_thickness_percent = 12.0
+airfoil_angle_deg = -10.0
