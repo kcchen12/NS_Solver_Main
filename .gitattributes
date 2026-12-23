@@ -1,2 +1,3 @@
 /hpc/sol_openmp_env.sh text eol=lf
 /hpc/*.sbatch text eol=lf
+/hpc/cylinder.sh text eol=lf
