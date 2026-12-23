@@ -141,7 +141,7 @@ def iterative_factory(method, warm, library=None, threads=1, rtol=1e-12):
                 self.native = NativeAMGCL(self.matrix, library, threads, rtol)
             self.setup_seconds["hierarchy_s"] = perf_counter() - start
 
-        def solve(self, rhs):
+        def solve(self, rhs, *, check_residual=True):
             b = self._prepare_rhs(rhs)
             active_rhs = self.weights * b[self.active]
             x0 = self.previous.copy() if warm and self.previous is not None else np.zeros_like(active_rhs)
@@ -163,15 +163,16 @@ def iterative_factory(method, warm, library=None, threads=1, rtol=1e-12):
                     raise RuntimeError(f"{method} CG did not converge ({info=})")
             full = np.zeros_like(b)
             full[self.active] = x
-            residual = float(np.linalg.norm(self._A @ full - b, np.inf) /
-                             max(1.0, np.linalg.norm(b, np.inf)))
-            if not np.isfinite(residual) or residual > 5e-10:
-                raise RuntimeError(f"{method} original-system residual {residual:.3g} exceeded limit")
+            if check_residual:
+                residual = float(np.linalg.norm(self._A @ full - b, np.inf) /
+                                 max(1.0, np.linalg.norm(b, np.inf)))
+                if not np.isfinite(residual) or residual > 5e-10:
+                    raise RuntimeError(f"{method} original-system residual {residual:.3g} exceeded limit")
+                self.residuals.append(residual)
             if warm:
                 # The simulation applies explicit BCs to the returned array.
                 self.previous = x
             self.iterations.append(count)
-            self.residuals.append(residual)
             return full.reshape((self.grid.nx, self.grid.ny), order="F")
 
         def close(self):

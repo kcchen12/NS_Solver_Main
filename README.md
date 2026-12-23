@@ -101,6 +101,8 @@ See [backend setup and measurement](docs/BACKENDS.md) and the [experimental mult
 
 ## Slurm and ASU Sol
 
+For the [stationary-cylinder parallelization study](docs/CYLINDER_SCALING.md), use the dedicated accuracy checks, fixed-RHS and full-step sweeps, and analysis commands in that guide.
+
 Submit from the repository root after activating the appropriate environment. Set the shell variables `PARTITION` and `QOS` to account-specific values. Use `NS_COMPILER_MODULE` for an optional module load, `CC` for the compiler, `NS_PYTHON` for the interpreter, and `NS_RUN_ROOT` for the job directory. Set `NS_BUILD_OPENMP=0` with `NS_OPENMP_LIBRARY` to reuse a compatible build.
 
 ```bash

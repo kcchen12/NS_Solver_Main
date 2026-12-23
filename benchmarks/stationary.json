@@ -1,0 +1,23 @@
+{
+  "factory": "benchmarks.openmp.make_solver",
+  "case": "stationary",
+  "source_commit": "0f2457768c1b697d1160fd50b4a58cb697362318",
+  "initial_git_status": [
+    "?? docs/NACA0012_GPT_FINDINGS.md",
+    "?? \"tash push -u -m Backup before repository refactoring\""
+  ],
+  "validated_grid": [128, 128],
+  "domain": [[-10, 30], [-20, 20]],
+  "uniform_core": [[-2, 12], [-4, 4]],
+  "beta": [2, 2],
+  "center": [0, 0],
+  "radius": 0.5,
+  "nu": 0.01,
+  "Re_D": 100,
+  "left": "inflow",
+  "right": "convective outflow speed 1, zero pressure",
+  "bottom_top": "Neumann farfield",
+  "initial": "t=0, u=1, v=0 with +0.02 interior perturbation, p=0 then velocity BC and stationary IBM",
+  "cfl": 0.25,
+  "dt_max": 0.1
+}
