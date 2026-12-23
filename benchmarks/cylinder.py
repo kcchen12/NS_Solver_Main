@@ -219,12 +219,16 @@ def main():
     try:
         execute(a, root, data, hw)
         from benchmarks.cylinder_report import report
-        report(root, plots=False)
+        # Completed jobs are determined from markers and raw results only.
+        # Refresh existing plots after resuming an already analyzed study.
+        refresh = a.resume and any((root / "reports").glob("*.png"))
+        reports = report(root, plots=refresh)
+        print(f"Reports written to {reports}", flush=True)
         for key, job in data["jobs"].items():
             if job["method"] == "scipy" and (job["mode"] == "check" or not a.checks_only):
                 status = json.loads((root / (key + ".json")).read_text())["status"]
                 if status not in ("ok", "unavailable") or (status == "unavailable" and job["backend"] == "numpy"):
-                    raise SystemExit("SciPy reference or flow check failed, inspect status.csv")
+                    raise SystemExit(f"SciPy reference or flow check failed, inspect {reports / 'status.csv'}")
     finally:
         lock.rmdir()
 

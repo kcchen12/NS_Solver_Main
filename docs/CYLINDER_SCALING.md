@@ -48,7 +48,7 @@ bash hpc/cylinder.sh smoke
 squeue -u "$USER"
 ```
 
-For parallel pressure, export **AMGCL_HEADERS** to the directory containing amgcl/ from AMGCL 1.5.0 before submission, or **NS_AMGCL_LIBRARY** to a compatible prebuilt .so. For PARDISO load threaded oneMKL or export **NS_MKL_LIBRARY** to libmkl_rt.so.2 with its companion libraries available. Both are optional. The launcher builds flow kernels and, when headers are supplied, AMGCL per allocation. NS_COMPILER_MODULE, CC, CXX and NS_BUILD_OPENMP=0 with NS_OPENMP_LIBRARY are supported. Inspect smoke status.csv and accuracy.csv before proceeding.
+For parallel pressure, export **AMGCL_HEADERS** to the directory containing amgcl/ from AMGCL 1.5.0 before submission, or **NS_AMGCL_LIBRARY** to a compatible prebuilt .so. For PARDISO load threaded oneMKL or export **NS_MKL_LIBRARY** to libmkl_rt.so.2 with its companion libraries available. Both are optional. The launcher builds flow kernels and, when headers are supplied, AMGCL per allocation. NS_COMPILER_MODULE, CC, CXX and NS_BUILD_OPENMP=0 with NS_OPENMP_LIBRARY are supported. Inspect smoke reports/status.csv and reports/accuracy.csv before proceeding.
 
 The default gate requires exact array equality. The following comparative runs explicitly authorize the separate numerical criterion described below. Omit `--accept numerical` for a strict study. Keep all other flags identical between repetitions.
 
@@ -59,7 +59,7 @@ sacct -u "$USER" --format=JobID,State,Elapsed,AllocCPUS,MaxRSS,NodeList
 ls -t "$NS_CYL_ROOT/logs"
 ```
 
-Check peak_mib, setup_s, early_s, total_s and late_over_early in pilot summary.csv. Compare the early warm-up average with the later measured average. Inspect steps.csv for drift, dt, iterations and residuals. Extend warm-up if necessary. Computational warm-up establishes no physical steady state. Before committing to base 64, pilot its largest grid and chosen methods. Adjust resource requests from the pilot and live account limits. The examples assume AMGCL is available and accurate.
+Check peak_mib, setup_s, early_s, total_s and late_over_early in pilot reports/summary.csv. Compare the early warm-up average with the later measured average. Inspect reports/steps.csv for drift, dt, iterations and residuals. Extend warm-up if necessary. Computational warm-up establishes no physical steady state. Before committing to base 64, pilot its largest grid and chosen methods. Adjust resource requests from the pilot and live account limits. The examples assume AMGCL is available and accurate.
 
 ```bash
 bash hpc/cylinder.sh pilot --grid 724 --threads 1 8 --methods amgcl --steps 10 --warmup 10 --repeats 1 --accept numerical
@@ -73,15 +73,17 @@ The [ASU hardware table](https://docs.rc.asu.edu/supercomputer-hardware/) lists 
 
 ## Analysis and recovery
 
+Resume checks job markers and raw result files independently of the reports. It recreates missing CSVs and refreshes plots when PNGs already exist under `reports/`. Run the analysis command to regenerate all plots if that folder is missing. For an older study, the standalone analysis command writes the new layout without moving legacy files. Keep running experiments on their original checkout because resume still verifies the source and commit.
+
 Set RUN to the directory printed in the job log. For example, after the strong job finishes:
 
 ```bash
 RUN=$(ls -dt "$NS_CYL_ROOT"/strong-* | head -1)
 srun -N1 -n1 -c1 --mem=8G -t 00:15:00 "$NS_PYTHON" -m benchmarks.cylinder_report "$RUN"
-ls "$RUN"/*.csv "$RUN"/*.png
+ls "$RUN/reports"/*.csv "$RUN/reports"/*.png
 ```
 
-Repeat for weak and pilot. The runner writes CSVs automatically. Rebuilding the report from an interrupted run flags missing jobs. To continue use the same command and append `--resume --out "$RUN"`. A .running directory prevents concurrent writers. After a hard kill confirm the old job has ended before removing the empty lock with `rmdir "$RUN/.running"`. Resume compares manifest, source and native hashes, Git state, package versions, CPU model and allocation. Completed samples are skipped. Failed attempts retain unique directories. Use a new root after configuration changes.
+Repeat for weak and pilot. The runner writes all six CSVs and report_seconds.txt to `$RUN/reports/`. The analysis command adds PNG plots there. Always pass the study root `$RUN` to both commands. The root retains manifest.json, job markers and the original per-test folders containing raw fields, spec.json, result.json and logs. Rebuilding the report from an interrupted run flags missing jobs. To continue use the same command and append `--resume --out "$RUN"`. A .running directory prevents concurrent writers. After a hard kill confirm the old job has ended before removing the empty lock with `rmdir "$RUN/.running"`. Resume compares manifest, source and native hashes, Git state, package versions, CPU model and allocation. Completed samples are skipped. Failed attempts retain unique directories. Use a new root after configuration changes.
 
 - manifest.json freezes the case, code, environment versions, acceptance policy and expected jobs. Each worker stores spec, result and log. status.csv includes missing, blocked, unavailable, unconverged, failed and accuracy_failed jobs. Check it even when Slurm reports completion. A checks-only invocation intentionally leaves timing jobs missing.
 - accuracy.csv lists exact equality per array, max absolute difference, relative L2 (zero for two zero arrays, inf for nonzero error against zero), and residuals. Compare u, v, p in the outlet gauge, divergence and both IBM forces. The fixed_rhs row uses the saved first predictor RHS and raw pressure before BC writes. The threads rows compare to the same method at one thread. The algorithm rows compare to serial SciPy. The optional numerical gate uses elementwise |Δ| ≤ 2e−10 + 2e−9 |reference| from the flow regression, including force, divergence and raw pressure. Both gates require original-system infinity residual divided by max(1, ‖b‖∞) ≤ 5e−10. No rounding precedes any comparison.
