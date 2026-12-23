@@ -25,7 +25,7 @@ def test_slurm_launch(tmp_path, job, flags, expected):
     script = f"hpc/sol_openmp_{job}.sbatch"
     if job == "cylinder":
         script = "hpc/cylinder.sbatch"
-    for target in [script, "hpc/sol_openmp_env.sh", "hpc/cylinder.sh"]:
+    for target in [script, "hpc/sol_openmp_env.sh", "hpc/cylinder.sh", "hpc/check_amgcl.sh"]:
         subprocess.run([BASH, "-n", target], cwd=ROOT, check=True)
     commands = """
         set -eu

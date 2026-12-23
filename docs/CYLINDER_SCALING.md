@@ -1,6 +1,8 @@
 # Stationary cylinder on ASU SOL
 
-Run from the repository root. Local output is for functional checks only. No SOL timings or hardware rankings have been collected.
+See the [512² pilot follow-up](CYLINDER_PILOT.md) for the divergence replay, pinned AMGCL build and three-repetition launch commands.
+
+Run from the repository root. Local output is for functional checks only. The supplied SOL pilot contains one repetition. Full scaling measurements are pending.
 
 ## Frozen case
 
