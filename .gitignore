@@ -12,28 +12,8 @@ results/
 /src/_openmp_build_*/
 NS_Solver/
 
-# Keep selected results directories available for explicit exceptions.
-!/results/
-/results/*
-
-# Keep the Furi and tandem-cylinder campaigns local.
-/results/cases_for_furi/
-/results/tandem_cylinders/
+# Keep archived case runs local.
 /cases/tandem_spacing_256x512/runs/
-
-# Retain prescribed-f0 rerun sources beside the archived artifacts.
-!/results/old_test_runs/
-/results/old_test_runs/*
-!/results/old_test_runs/old_official_runs/
-/results/old_test_runs/old_official_runs/*
-!/results/old_test_runs/old_official_runs/f_0_oscillating/
-/results/old_test_runs/old_official_runs/f_0_oscillating/*
-!/results/old_test_runs/old_official_runs/f_0_oscillating/config.txt
-!/results/old_test_runs/old_official_runs/f_0_oscillating/experimental_config.txt
-!/results/old_test_runs/old_official_runs/f_0_oscillating/post_config.txt
-!/results/old_test_runs/old_official_runs/f_0_oscillating/run_case.py
-!/results/old_test_runs/old_official_runs/f_0_oscillating/run.ps1
-!/results/old_test_runs/old_official_runs/f_0_oscillating/README.md
 
 # Local PDF inspection dependencies.
 /tmp/pdf_dependencies/
