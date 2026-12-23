@@ -65,6 +65,7 @@ def aggregate(reps, count):
 
 
 def report(root, plots=True):
+    """Read raw attempts from the study root and rebuild derived files separately."""
     start = perf_counter()
     data = json.loads((root / "manifest.json").read_text())
     cfg = data["config"]
@@ -126,14 +127,17 @@ def report(root, plots=True):
                    cpu=cfg["cpu"], reps=cfg["repeats"], warmup=cfg["warmup"], steps=cfg["steps"])
     grids = sorted({(j["t"], j["n"]) for j in data["jobs"].values()
                     if j["mode"] in ("weak", "coupled")})
-    write(root, "grids", [dict(threads=t, nx=n, ny=n, cells=n*n, cells_per_thread=n*n/t)
+    reports = root / "reports"
+    reports.mkdir(exist_ok=True)
+    write(reports, "grids", [dict(threads=t, nx=n, ny=n, cells=n*n, cells_per_thread=n*n/t)
                           for t, n in grids])
     for name, rows in (("status", status), ("accuracy", accuracy), ("steps", raw),
                        ("repetitions", reps), ("summary", summary)):
-        write(root, name, rows)
-    (root / "report_seconds.txt").write_text(str(perf_counter()-start))
+        write(reports, name, rows)
+    (reports / "report_seconds.txt").write_text(str(perf_counter()-start))
     if plots:
-        draw(root, cfg, [r for r in summary if r["status"] == "ok"])
+        draw(reports, cfg, [r for r in summary if r["status"] == "ok"])
+    return reports
 
 
 def draw(root, cfg, rows):

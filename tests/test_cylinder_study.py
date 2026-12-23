@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from benchmarks.cylinder import COUNTS, plan
-from benchmarks.cylinder_report import aggregate
+from benchmarks.cylinder_report import aggregate, report
 from benchmarks.cylinder_worker import compare, check_matrix
 from benchmarks.openmp import make_solver
 from src.solver.grid import build_nonuniform_grid_metadata
@@ -88,8 +88,43 @@ def test_resume(tmp_path):
     marker = root / "64-scipy-numpy-1-1.json"
     first = json.loads(marker.read_text())
     assert first["exact"]
+    raw = root / first["path"] / "result.json"
+    before = raw.stat().st_mtime_ns
+    reports = root / "reports"
+    assert {p.stem for p in reports.glob("*.csv")} == {
+        "grids", "status", "accuracy", "steps", "repetitions", "summary"}
+    assert (reports / "report_seconds.txt").is_file()
+    assert not list(root.glob("*.csv"))
+    reports.rename(root / "saved-reports")
     subprocess.run(cmd + ["--resume"], check=True, env=env)
     assert json.loads(marker.read_text()) == first
-    with (root / "status.csv").open() as f:
+    assert raw.stat().st_mtime_ns == before
+    with (reports / "status.csv").open() as f:
         assert {"missing", "ok", "unavailable"} <= {r["status"] for r in csv.DictReader(f)}
     assert subprocess.run(cmd + ["--resume", "--steps", "3"], env=env).returncode
+
+
+def test_rebuild_plots_from_study_root(tmp_path):
+    root = tmp_path / "study"
+    cmd = [sys.executable, "-m", "benchmarks.cylinder", "smoke", "--methods", "scipy",
+           "--threads", "1", "--out", str(root)]
+    env = dict(os.environ, NS_OPENMP_LIBRARY=str(tmp_path / "absent"))
+    # Missing OpenMP blocks coupled timing but leaves valid pressure samples.
+    def run_partial(*args):
+        run = subprocess.run(cmd + list(args), env=env, capture_output=True, text=True)
+        assert run.returncode == 1
+        assert str(root / "reports" / "status.csv") in run.stderr
+
+    run_partial()
+    marker = root / "pressure-64-scipy-numpy-1-1-1.json"
+    raw = root / json.loads(marker.read_text())["path"] / "result.json"
+    original = raw.stat().st_mtime_ns
+    reports = report(root)
+    plot = reports / "pressure.png"
+    assert plot.read_bytes().startswith(b"\x89PNG")
+    assert not list(root.glob("*.png"))
+    plot.write_bytes(b"stale")
+    run_partial("--resume")
+    assert plot.read_bytes().startswith(b"\x89PNG")
+    assert raw.stat().st_mtime_ns == original
+    assert not (reports / "reports").exists()
